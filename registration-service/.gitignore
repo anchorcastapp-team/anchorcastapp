@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+registration-service.env
+*.pem
+node_modules/
+.vercel/

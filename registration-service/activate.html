@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Complete AnchorCast registration</title>
+  <style>
+    body{font:16px/1.6 system-ui,sans-serif;background:#0a0a1a;color:#e5e7eb;margin:0;padding:32px}
+    main{max-width:620px;margin:8vh auto;padding:32px;background:#151529;border-radius:16px}
+    h1{line-height:1.2;color:#e0bf6a}p{color:#b8bdd0}a,button{display:inline-block;background:#e0bf6a;color:#111;padding:12px 18px;border:0;border-radius:8px;text-decoration:none;font:inherit;cursor:pointer}
+    button{background:transparent;border:1px solid #e0bf6a;color:#e0bf6a;margin-top:12px}button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:4px}
+    #status{min-height:1.6em}#actions[hidden]{display:none}textarea{width:100%;box-sizing:border-box;background:#090916;color:#ddd;border:1px solid #555;padding:10px}
+  </style>
+</head>
+<body><main>
+  <h1>Complete your registration</h1>
+  <p id="intro">Open this page on the computer where you requested registration, with AnchorCast installed.</p>
+  <div id="actions" hidden>
+    <a id="openApp">Open AnchorCast</a>
+    <p>If your browser does not open AnchorCast, copy the activation link, then paste it into <strong>Help → Registration → Paste activation link</strong> in the app.</p>
+    <button type="button" id="copy">Copy activation link</button>
+    <textarea id="fallback" readonly rows="4" hidden aria-label="Activation link"></textarea>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+</main><script>
+(() => {
+  const params = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
+  const token = params.get('token') || '';
+  const email = params.get('email') || '';
+  const hwId = params.get('hwId') || '';
+  const status = document.getElementById('status');
+  if (token.length > 8192 || !/^ac2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) || !/^GP-(?:[A-F0-9]{4}-){3}[A-F0-9]{4}$/.test(hwId)) {
+    status.textContent = 'This activation link is incomplete. Request a new registration email from AnchorCast.'; return;
+  }
+  const safe = new URLSearchParams({ token, email, hwId, name: (params.get('name') || '').slice(0,160), church: (params.get('church') || '').slice(0,240) });
+  const link = 'anchorcast://register?' + safe.toString();
+  document.getElementById('actions').hidden = false;
+  document.getElementById('openApp').href = link;
+  document.getElementById('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link); status.textContent = 'Activation link copied. Paste it into AnchorCast on the same computer.'; }
+    catch (_) { const field = document.getElementById('fallback'); field.value = link; field.hidden = false; field.focus(); field.select(); status.textContent = 'Select and copy the activation link shown above.'; }
+  });
+})();
+</script></body></html>
