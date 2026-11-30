@@ -8,7 +8,7 @@
 <link href="../assets/favicon.svg" rel="apple-touch-icon"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
 <title>Privacy Policy — AnchorCast</title>
-<meta content="AnchorCast privacy policy — we collect no data, store nothing, and transmit nothing. Fully local desktop app." name="description"/>
+<meta content="AnchorCast privacy notice for local features, online registration, optional church details, and the planned private Admin Dashboard. Learn about data use, retention, and your choices." name="description"/>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&amp;family=Cinzel:wght@400;600;700&amp;family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&amp;family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&amp;display=swap" rel="stylesheet"/>
@@ -953,7 +953,26 @@ footer{
 }
 /* ════════════════ END FOOTER v5 ════════════════ */
 </style>
-<meta content="#06080f" name="theme-color"/><meta content="index,follow,max-image-preview:large" name="robots"/><link href="https://www.anchorcastapp.com/pages/privacy.html" rel="canonical"/><link data-anchorcast-modern="true" href="../assets/css/anchorcast-modern.css" rel="stylesheet"/></head>
+<meta content="#06080f" name="theme-color"/><meta content="index,follow,max-image-preview:large" name="robots"/><link href="https://www.anchorcastapp.com/pages/privacy.html" rel="canonical"/><link data-anchorcast-modern="true" href="../assets/css/anchorcast-modern.css" rel="stylesheet"/>
+<style id="privacy-notice-update">
+/* Privacy content remains readable even if the shared script is unavailable. */
+#privacy-content .reveal{opacity:1;visibility:visible;transform:none}
+#privacy-content .privacy-section{scroll-margin-top:90px}
+#privacy-content .privacy-section li{display:block;position:relative;padding-left:18px;overflow-wrap:anywhere}
+#privacy-content .privacy-section li::before{content:'•';color:var(--gold);position:absolute;left:0;top:0}
+#privacy-content .privacy-section strong{color:var(--text)}
+#privacy-content a{overflow-wrap:anywhere}
+.privacy-planned{padding:20px 24px;margin:-28px 0 32px;border:1px solid var(--gold-rim);border-radius:12px;background:var(--gold-glow);color:var(--muted);font-size:14px;line-height:1.8}
+.privacy-planned strong{color:var(--gold)}
+.privacy-contents{margin:0 0 44px;padding:22px 24px;border:1px solid var(--gold-rim);border-radius:12px;background:var(--ink2)}
+.privacy-contents h2{font-family:'Cinzel',serif;font-size:16px;line-height:1.5;color:var(--gold);margin:0 0 14px}
+.privacy-contents ol{display:grid;grid-template-columns:1fr 1fr;gap:9px 26px;padding-left:20px;font-size:13.5px;line-height:1.7;color:var(--muted)}
+.privacy-contents a{color:var(--text);text-decoration:none}
+.privacy-contents a:hover{text-decoration:underline;color:var(--gold)}
+#privacy-content a:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:2px}
+@media(max-width:600px){.privacy-contents ol{grid-template-columns:1fr}.privacy-contents,.privacy-planned{padding:18px}.privacy-planned{margin-top:-28px}}
+</style>
+</head>
 <body data-page="privacy">
 <div class="scroll-progress" id="scrollProg"></div>
 <nav id="nav">
@@ -983,70 +1002,186 @@ footer{
 <div class="page-hero">
 <p class="page-hero-eye">Legal</p>
 <h1>Privacy <i>Policy</i></h1>
-<p class="page-hero-sub">Last updated: April 2026 · AnchorCast <span aria-live="polite" data-github="version">Checking…</span></p>
+<p class="page-hero-sub">Last updated: <time datetime="2026-11-30">30 November 2026</time> · AnchorCast <span aria-live="polite" data-github="version">Checking…</span></p>
 </div>
-<div class="privacy-wrap">
+<main class="privacy-wrap" id="privacy-content" aria-label="AnchorCast privacy notice">
 <div class="privacy-intro reveal">
-<div class="privacy-intro-icon">🔒</div>
-<div><strong>Short version:</strong> AnchorCast is a desktop application that runs locally on your computer. We do not collect, store, or transmit any personal data, audio, or sermon content. There are no user accounts, no analytics, and no tracking of any kind.</div>
+<div class="privacy-intro-icon" aria-hidden="true">🔒</div>
+<div><strong>At a glance:</strong> AnchorCast is a desktop application for Windows and macOS. Local presentation features and local transcription process content on your computer. Registration, optional online features, and this website use online services. This notice explains the information involved and the planned private Admin Dashboard for managing registration records.</div>
 </div>
-<div class="privacy-section reveal">
-<h2>1. What is AnchorCast?</h2>
-<p>AnchorCast is a free, open-source desktop application for Windows. It is installed and runs entirely on your local machine. It is not a web service, SaaS product, or cloud platform.</p>
+
+<div class="privacy-planned" role="note">
+<strong>Admin Dashboard status:</strong> As of 30 November 2026, the Admin Dashboard and its persistent user directory are proposed features. The dashboard provisions below describe how registration records will be handled once those features are enabled.
 </div>
-<div class="privacy-section reveal">
-<h2>2. Data We Do NOT Collect</h2>
-<p>AnchorCast does <strong>not</strong> collect, store, process, or transmit any of the following:</p>
+
+<div class="privacy-contents" aria-label="Contents">
+<h2>In this notice</h2>
+<ol>
+<li><a href="#about">Who we are and scope</a></li>
+<li><a href="#local-content">Local content and online features</a></li>
+<li><a href="#registration">Registration information</a></li>
+<li><a href="#admin-dashboard">Planned Admin Dashboard</a></li>
+<li><a href="#church-details">Optional church details</a></li>
+<li><a href="#purposes">How information is used</a></li>
+<li><a href="#providers">Service providers and sharing</a></li>
+<li><a href="#website">Website and browser storage</a></li>
+<li><a href="#retention">Retention and deletion</a></li>
+<li><a href="#security">Security and administrator access</a></li>
+<li><a href="#choices">Your choices and requests</a></li>
+<li><a href="#communications">Service and marketing emails</a></li>
+<li><a href="#international">International processing</a></li>
+<li><a href="#children">Children and church content</a></li>
+<li><a href="#changes">Changes to this notice</a></li>
+<li><a href="#contact">Contact us privately</a></li>
+</ol>
+</div>
+
+<section class="privacy-section reveal" id="about">
+<h2>1. Who we are and scope</h2>
+<p>AnchorCast is developed by <strong>Kaitam Technologies</strong>. In this notice, “we”, “us”, and “our” refer to the team responsible for AnchorCast and its services. You can contact us at <a href="mailto:info@anchorcastapp.com">info@anchorcastapp.com</a>.</p>
+<p>This notice covers the AnchorCast desktop application, <a href="https://www.anchorcastapp.com">anchorcastapp.com</a>, the registration service at registration.anchorcastapp.com, and the planned private Admin Dashboard. It describes information you provide to us, information needed to operate these services, and choices you can make.</p>
+<p>You can use basic desktop features without registering. Some additional features require registration and activation. Registration does not require you to provide your email-account password to AnchorCast.</p>
+</section>
+
+<section class="privacy-section reveal" id="local-content">
+<h2>2. Local content and optional online features</h2>
+<p>Local presentation features and local Whisper transcription process content on your computer. Content you save or import, such as presentations, recordings, transcripts, songs, and settings, may be stored on your device. <strong>Registration does not upload those files or your microphone audio to the registration service.</strong></p>
+<p>If you choose an online transcription or another cloud feature, the content needed for that feature is sent to the provider configured for it. For example, online speech recognition sends audio for transcription. The selected provider’s handling and retention of that content are governed by its terms, privacy information, and your account settings.</p>
+<p>Downloading models, updates, or other resources also makes network requests to the relevant download service. If you choose to project, stream, share, or send content to another device or service, that action transfers the selected content. Local processing does not mean that every optional AnchorCast feature operates without a network connection.</p>
+</section>
+
+<section class="privacy-section reveal" id="registration">
+<h2>3. Information used for registration</h2>
+<p>When you request registration, the app sends information needed to process that request, including:</p>
 <ul>
-<li>Audio recordings or sermon content</li>
-<li>Transcriptions or detected Bible verses</li>
-<li>Personal information (name, email, location, etc.)</li>
-<li>Usage data, analytics, or telemetry</li>
-<li>IP addresses or device identifiers</li>
-<li>Church or congregation information</li>
-<li>Song libraries or schedule data</li>
+<li>Your full name and email address.</li>
+<li>Your church or organisation name, if you choose to provide it.</li>
+<li>A device identifier used to bind the activation certificate to your computer.</li>
+<li>Technical request and compatibility information needed to handle the registration request.</li>
 </ul>
-<p>There are no user accounts and no registration is required.</p>
-</div>
-<div class="privacy-section reveal">
-<h2>3. Local Processing Only</h2>
-<p>All audio processing and AI transcription happens <strong>entirely on your local machine</strong>. In offline mode (the default), your microphone audio is processed by the bundled Whisper AI model and never leaves your PC. No audio is sent to any server, cloud service, or third party.</p>
-<p>In online/cloud transcription mode (optional, disabled by default), audio is sent to a third-party speech-to-text service. If you use this mode, that service's own privacy policy applies. AnchorCast itself still does not store or log any of this data.</p>
-</div>
-<div class="privacy-section reveal">
-<h2>4. This Website (anchorcastapp.com)</h2>
-<p>This website does not use cookies, tracking pixels, advertising networks, or analytics services. We do not collect visitor data, browsing behaviour, or any personally identifiable information from website visitors.</p>
-<p>The website uses a cached, same-origin serverless endpoint backed by the GitHub REST API to display live release, download, and star information. Your browser does not send a personal GitHub token, and the site does not guess or hardcode those counts.</p>
-</div>
-<div class="privacy-section reveal">
-<h2>5. GitHub</h2>
-<p>AnchorCast's source code is hosted on GitHub. If you visit our <a href="https://github.com/anchorcastapp-team/anchorcastapp" rel="noopener noreferrer" target="_blank">GitHub repository</a>, download releases, or open issues, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener noreferrer" target="_blank">GitHub's own privacy policy</a> applies. We do not control GitHub's data practices.</p>
-</div>
-<div class="privacy-section reveal">
-<h2>6. Open Source</h2>
-<p>AnchorCast is fully open source under the MIT license. You can inspect every line of code at <a href="https://github.com/anchorcastapp-team/anchorcastapp" rel="noopener noreferrer" target="_blank">github.com/anchorcastapp-team/anchorcastapp</a> to verify exactly what the application does.</p>
-</div>
-<div class="privacy-section reveal">
-<h2>7. Children's Privacy</h2>
-<p>AnchorCast does not collect any data from anyone, including children. The application is designed for church operators and technical volunteers.</p>
-</div>
-<div class="privacy-section reveal">
-<h2>8. Changes to This Policy</h2>
-<p>If we make any material changes, we will update the date at the top of this page and note the changes in the <a href="https://github.com/anchorcastapp-team/anchorcastapp/blob/main/CHANGELOG.md" rel="noopener noreferrer" target="_blank">Changelog</a>.</p>
-</div>
-<div class="privacy-section reveal">
-<h2>9. Contact</h2>
-<p>Questions about this policy? Contact us at <a href="mailto:info@kaitamtech.com">info@kaitamtech.com</a> or open a discussion on <a href="https://github.com/anchorcastapp-team/anchorcastapp/discussions" rel="noopener noreferrer" target="_blank">GitHub Discussions</a>.</p>
-</div>
+<p>The service also receives connection information, such as your IP address, when handling the request. It uses email, device, and IP information to limit repeated requests and prevent abuse. The current Upstash Redis records are temporary counters associated with hashed identifiers. <strong>These counters are not a readable user directory; hashing does not mean that no personal information is processed.</strong></p>
+<p>We use the registration details to send an activation email and issue a signed certificate. The certificate includes registration details and a device binding, and registration state is stored locally by the app. A signature verifies authenticity; it does not make the certificate’s contents confidential. Keep activation links and certificates private.</p>
+</section>
+
+<section class="privacy-section reveal" id="admin-dashboard">
+<h2>4. Planned Admin Dashboard and user records</h2>
+<p>When enabled, the Admin Dashboard will allow authorised AnchorCast administrators to manage registration and support records. Its planned persistent records are limited to:</p>
+<ul>
+<li>Name, email address, and an optional church or organisation name.</li>
+<li>A registration identifier and the device identifier or device binding needed for activation support.</li>
+<li>Registration-request dates, email-delivery results, and activation status where that status has actually been confirmed.</li>
+<li>Relevant support correspondence and records of privacy requests or communication preferences.</li>
+</ul>
+<p>Planned functions include searching and filtering those records, helping with activation problems, correcting information, handling deletion requests, exporting necessary records to CSV for authorised administration, and producing aggregate registration counts. Exported copies remain subject to this notice and the same access and retention restrictions.</p>
+<p><strong>This will be a private administration service, not a public list of users or churches.</strong> It is not intended to give administrators access to your local sermons, recordings, presentations, or ongoing microphone activity. A registration count does not measure how often you use the desktop application.</p>
+<p>“Activation email sent” will be kept distinct from “activation completed”. The current email flow alone does not confirm completion. If an activation-confirmation step is introduced, it will report the registration reference, verification outcome, and confirmation time needed for that status; it will be explained when enabled.</p>
+<p>Readable profiles will only be available from information actually retained for the disclosed purpose. The existing security counters do not contain names, church details, or a stored readable email list; they are not a historical user directory.</p>
+</section>
+
+<section class="privacy-section reveal" id="church-details">
+<h2>5. Church and organisation details are optional</h2>
+<p>You can leave the church or organisation field blank. We use details you choose to provide to identify the organisation you represent for registration support and, when the dashboard is enabled, to understand registrations by organisation. Leaving this field blank does not prevent registration.</p>
+<p>A church name linked to an individual may reveal religious affiliation. We do not use this field to infer beliefs, create religious advertising profiles, or publish church membership lists. Please provide only information you are authorised to share.</p>
+<p>Where applicable law requires explicit consent or another additional condition for this information, we will obtain the required specific permission or establish the applicable condition before the relevant use. Merely publishing this notice or providing a link to it does not constitute your consent. You can ask us to remove optional church details by contacting us privately.</p>
+</section>
+
+<section class="privacy-section reveal" id="purposes">
+<h2>6. How information is used</h2>
+<p>Our purposes are to provide the activation service you request, operate and protect the website and registration service, answer support enquiries, and manage registration records through the planned dashboard. Aggregate registration statistics will be used to understand registrations and support needs.</p>
+<p>We do not sell registration information or use it for targeted advertising. A private registration record is not permission to reuse your information for unrelated purposes. Before introducing a materially different use, we will explain it and obtain permission where required.</p>
+<p>Before enabling new dashboard collection or retention, we will explain the applicable legal basis and provide any additional information or choices required by the data-protection law that applies to that processing.</p>
+</section>
+
+<section class="privacy-section reveal" id="providers">
+<h2>7. Service providers and sharing</h2>
+<p>Online services necessarily involve providers that process information to deliver their functions. The current setup and planned dashboard use the following services:</p>
+<ul>
+<li><strong>Vercel:</strong> hosting for the website and registration service, and the planned dashboard; requests can involve connection, security, and operational information. See <a href="https://vercel.com/legal/privacy-notice" rel="noopener noreferrer" target="_blank">Vercel’s privacy notice</a>.</li>
+<li><strong>Google / Gmail:</strong> registration-email delivery and the information contained in those emails, including the activation link. Google Fonts also supplies website fonts. See <a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank">Google’s privacy policy</a>.</li>
+<li><strong>Upstash Redis:</strong> temporary registration-abuse counters today, and persistent registration records if the proposed dashboard storage is enabled. See <a href="https://upstash.com/trust/privacy.pdf" rel="noopener noreferrer" target="_blank">Upstash’s privacy policy</a>.</li>
+<li><strong>Resend:</strong> delivery of website contact-form messages where that form is enabled. A message includes the name, email, subject, and text you submit. See <a href="https://resend.com/legal/privacy-policy" rel="noopener noreferrer" target="_blank">Resend’s privacy policy</a>.</li>
+<li><strong>GitHub and download services:</strong> source code, release information, downloads, and public support discussions. Information you post publicly is visible to others. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener noreferrer" target="_blank">GitHub’s privacy statement</a>.</li>
+<li><strong>Optional online-feature providers:</strong> the service you select receives the content needed for that feature. Consult that provider’s privacy information before sending content.</li>
+</ul>
+<p>We limit administrative disclosure to people and providers who need the information for the stated purpose. We may also disclose information when required by law or where necessary to address fraud, security incidents, or legal claims. Provider privacy notices supplement this notice; they do not replace our responsibility for the information we handle.</p>
+</section>
+
+<section class="privacy-section reveal" id="website">
+<h2>8. Website requests and browser storage</h2>
+<p>Visiting the website sends ordinary connection information to its hosting infrastructure, such as an IP address, requested address, browser information, and request time. Hosting and security services may process or retain operational logs. We do not promise that a website visit creates no technical records.</p>
+<p>The site requests fonts from Google Fonts. Those requests disclose connection information to Google. Public GitHub release and statistics information is obtained through our website’s endpoint and cached in your browser’s local storage to help the site display it efficiently. This cache holds public site data, rather than a personal registration profile.</p>
+<p>The planned Admin Dashboard will need authentication and session storage to keep authorised administrators signed in and protect access. Any necessary session cookies will serve that purpose. These are distinct from advertising cookies. If optional analytics or marketing technologies are introduced, we will disclose them and provide any choices required before using them.</p>
+<p>You can clear browser cookies and local storage through your browser settings. Doing so may clear cached site information or sign you out of the dashboard; it does not itself delete server-side registration records.</p>
+</section>
+
+<section class="privacy-section reveal" id="retention">
+<h2>9. Retention and deletion</h2>
+<p>Retention depends on the purpose and location of a record. Our policy is to keep information only while it is needed for the purposes described here or for a specific legal or security requirement:</p>
+<ul>
+<li><strong>Temporary registration-abuse counters:</strong> these expire automatically under their configured rate-limit windows. This does not establish the retention of separate hosting logs or email records.</li>
+<li><strong>Planned dashboard profiles:</strong> we will retain information needed for requested activation support and registration administration. We will review continued need when a support matter closes, information becomes outdated, a user asks for deletion, or the record is no longer needed for those purposes. We will remove or anonymise information that is no longer needed; an offline activation certificate does not by itself justify indefinite profile retention.</li>
+<li><strong>Emails and support correspondence:</strong> our retention criteria are the time needed to handle the enquiry and resolve related follow-up, delivery, security, or legal matters. We will delete unnecessary copies when those purposes end. Email-provider and hosting records may have separate retention rules and settings.</li>
+<li><strong>Administrative records and exports:</strong> we will retain them only as needed for the task, access accountability, investigation, or a legal requirement. Exporting a record will not give it a separate indefinite retention period.</li>
+<li><strong>Local files and activation state:</strong> these remain on your device until removed through the app or device storage controls. Deleting a server-side profile does not remove local files, a certificate already issued, or copies in your own mailbox or backups.</li>
+</ul>
+<p>When handling a verified deletion request, we will explain any information that must be retained and why. Deletion may require separate action for mailboxes, operational logs, and backups; it is not a promise of instantaneous removal from every system. Where backup copies remain until their retention cycle ends, we will restrict their use and reapply deletions if a backup is restored.</p>
+</section>
+
+<section class="privacy-section reveal" id="security">
+<h2>10. Security and administrator access</h2>
+<p>The registration service uses HTTPS to protect information in transit.</p>
+<p>When enabled, the Admin Dashboard will require staff authentication and restrict access to authorised people who need registration information for administration or support. Export access will be restricted for the same purposes. Administrative activity records, where used to protect access and investigate changes, will record the relevant staff identity, action, and time.</p>
+<p>No system can guarantee absolute security. Keep your device, email account, and activation links secure, and contact us privately if you believe registration information has been exposed.</p>
+</section>
+
+<section class="privacy-section reveal" id="choices">
+<h2>11. Your choices and privacy requests</h2>
+<p>You can use basic features without registration, leave church details blank, choose local transcription, and decide whether to use optional online features. You can contact us to request access to information we hold about you, correction of inaccurate information, or deletion.</p>
+<p>Depending on the law that applies to you, you may also have rights to obtain a portable copy, restrict processing, object to certain uses, or withdraw consent where a use depends on consent. Withdrawing consent does not undo processing that was lawful before withdrawal.</p>
+<p><strong>You can object to a use of your information or ask us to stop it by emailing <a href="mailto:info@anchorcastapp.com">info@anchorcastapp.com</a>.</strong> We will consider the request under applicable law and explain any reason that prevents us from fully granting it.</p>
+<p>We may ask for proportionate information to verify that a request relates to your record. Do not send your email password, service credentials, or private keys. We will respond within the timeframe required by applicable law. You may also complain to your local data-protection authority; in the UK, this is the <a href="https://ico.org.uk/make-a-complaint/" rel="noopener noreferrer" target="_blank">Information Commissioner’s Office</a>.</p>
+</section>
+
+<section class="privacy-section reveal" id="communications">
+<h2>12. Service emails and marketing choices</h2>
+<p>Registration and activation emails deliver the service you request. Support replies address your enquiry. <strong>Registering does not subscribe you to a newsletter or give permission for unrelated promotional messages.</strong></p>
+<p>If we offer optional updates or marketing emails in future, we will offer a separate opt-in choice and provide a way to unsubscribe. Declining optional marketing will not prevent registration or activation.</p>
+</section>
+
+<section class="privacy-section reveal" id="international">
+<h2>13. International processing</h2>
+<p>Our hosting, email, database, and other providers may process information in countries outside your own. The countries and protections involved depend on the provider and the service configuration. We do not represent that all information stays in one country.</p>
+<p>Where applicable law requires safeguards for an international transfer, we will apply the required safeguards for that processing. Contact us for information about the arrangements that apply to your information; the provider links above also describe their practices.</p>
+</section>
+
+<section class="privacy-section reveal" id="children">
+<h2>14. Children and church content</h2>
+<p>Registration and administration are intended for church operators and other people responsible for running the software. We do not ask for children’s information as part of registration. Please do not submit children’s names, contact details, or congregation membership lists in registration or support fields.</p>
+<p>If you believe a child has submitted personal information to these services, contact us so we can assess the record and handle it under applicable requirements. A church or operator using AnchorCast remains responsible for the content they record, display, or send to an online provider, including any necessary permissions.</p>
+</section>
+
+<section class="privacy-section reveal" id="changes">
+<h2>15. Changes to this notice</h2>
+<p>We will update this page and its revision date when our practices change. Before introducing materially different collection or uses, including new dashboard data fields or activation reporting, we will explain the change and obtain permission where required. A notice update alone does not create consent or retroactively authorise a new use.</p>
+<p>This revision covers the registration service and the planned Admin Dashboard, including local content, online services, retention, and privacy choices.</p>
+</section>
+
+<section class="privacy-section reveal" id="contact">
+<h2>16. Contact us privately</h2>
+<p>For privacy enquiries or requests, email <a href="mailto:info@anchorcastapp.com">info@anchorcastapp.com</a> with the subject <strong>AnchorCast Privacy Request</strong>. Include enough information to identify your enquiry, such as the email address used to register.</p>
+<p>Please do not post personal registration details, activation links, or certificates in public GitHub issues or discussions. General product questions can still be raised through our public support channels.</p>
+</section>
+
 <div class="privacy-callout reveal">
-<div class="privacy-callout-icon">✅</div>
-<div><strong>Summary:</strong> AnchorCast collects nothing. Stores nothing. Sends nothing. It's a local desktop app — your sermons stay completely private.</div>
+<div class="privacy-callout-icon" aria-hidden="true">✓</div>
+<div><strong>Your choices remain clear:</strong> Use local features for local processing, register when you need additional features, and leave optional church details blank if you prefer. Registration information is handled for the purposes described here; the planned dashboard is for authorised administration.</div>
 </div>
 <div class="privacy-btns reveal">
 <a class="btn-gold" href="download.html">⬇ Download AnchorCast Free</a>
 <a class="btn-ghost" href="https://github.com/anchorcastapp-team/anchorcastapp/blob/main/DISCLAIMER.md" rel="noopener noreferrer" target="_blank">View Disclaimer ↗</a>
 </div>
-</div>
+</main>
+
 <footer>
 <div class="footer-top">
 <div class="footer-brand">
@@ -1058,7 +1193,7 @@ footer{
 <div class="footer-social">
 <a href="https://github.com/anchorcastapp-team/anchorcastapp" rel="noopener noreferrer" target="_blank" title="GitHub">⚓</a>
 <a href="https://www.anchorcastapp.com" title="Website">🌐</a>
-<a href="mailto:info@kaitamtech.com" title="Email">✉</a>
+<a href="mailto:info@anchorcastapp.com" title="Email">✉</a>
 </div>
 </div>
 <div class="footer-col">
@@ -1087,7 +1222,7 @@ footer{
 <ul>
 <li><a href="https://github.com/anchorcastapp-team/anchorcastapp/issues" rel="noopener noreferrer" target="_blank">Report a Bug ↗</a></li>
 <li><a href="https://github.com/anchorcastapp-team/anchorcastapp/discussions" rel="noopener noreferrer" target="_blank">Discussions ↗</a></li>
-<li><a href="mailto:info@kaitamtech.com">info@kaitamtech.com</a></li>
+<li><a href="mailto:info@anchorcastapp.com">info@anchorcastapp.com</a></li>
 <li><a href="https://github.com/anchorcastapp-team/anchorcastapp/blob/main/DISCLAIMER.md" rel="noopener noreferrer" target="_blank">Disclaimer ↗</a></li>
 <li><a href="privacy.html">Privacy Policy</a></li>
 <li><a href="contact.html">Contact Us</a></li>
