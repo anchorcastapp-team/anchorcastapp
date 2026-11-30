@@ -1,7 +1,7 @@
 // Vercel Serverless Function for AnchorCast contact form
 // Required Vercel Environment Variables:
 // RESEND_API_KEY=your_resend_api_key
-// CONTACT_TO_EMAIL=info@kaitamtech.com
+// CONTACT_TO_EMAIL=gbkeku@anchorcastapp.com
 // CONTACT_FROM_EMAIL=AnchorCast <noreply@anchorcastapp.com>
 
 // [SEC-API1] Simple in-memory rate limiter — max 5 submissions per IP per 10 minutes
@@ -82,7 +82,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const apiKey   = process.env.RESEND_API_KEY;
-    const toEmail  = process.env.CONTACT_TO_EMAIL  || 'info@kaitamtech.com';
+    const toEmail  = process.env.CONTACT_TO_EMAIL  || 'gbkeku@anchorcastapp.com';
     const fromEmail= process.env.CONTACT_FROM_EMAIL|| 'AnchorCast <onboarding@resend.dev>';
 
     if (!apiKey) {
