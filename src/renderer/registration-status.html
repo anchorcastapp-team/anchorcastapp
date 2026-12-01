@@ -8,7 +8,7 @@
   .header{background:linear-gradient(135deg,#0d0d20,#1a1a35);
     padding:18px 28px;text-align:center;border-bottom:1px solid rgba(201,168,76,.2);flex-shrink:0}
   .logo{color:#c9a84c;font-size:16px;font-weight:700;letter-spacing:1px}
-  .body{flex:1;padding:16px 22px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+  .body{flex:1;min-height:0;padding:16px 22px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
 
   /* Registered view */
   .reg-banner{background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.25);
@@ -52,7 +52,7 @@
 
   /* Unregistered — show register and import actions */
   .unreg{display:flex;flex-direction:column;align-items:center;justify-content:center;
-    flex:1;text-align:center;gap:14px;padding:20px}
+    flex:1 0 auto;text-align:center;gap:14px;padding:20px}
   .unreg-card{width:min(100%,500px);background:#0d0d20;border:1px solid rgba(255,255,255,.08);
     border-radius:14px;padding:22px 20px;box-shadow:0 18px 40px rgba(0,0,0,.22)}
   .action-stack{display:flex;flex-direction:column;gap:10px;margin-top:8px}
@@ -78,20 +78,15 @@
   <div style="padding:30px;text-align:center;color:#444;font-size:12px">Loading…</div>
 </div>
 
+<script src="js/registration-link.js"></script>
 <script>
   function openExternal(url) { window.electronAPI?.openExternal(url); }
+  function escapeText(value) { return String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
   async function init() {
     let reg;
     try {
-      // Try query param first (passed from main process)
-      const params = new URLSearchParams(window.location.search);
-      const data = params.get('data');
-      if (data) {
-        reg = JSON.parse(decodeURIComponent(data));
-      } else {
-        reg = await window.electronAPI.getRegistrationStatus();
-      }
+      reg = await window.electronAPI.getRegistrationStatus();
     } catch(e) {
       reg = { registered: false, hwId: '' };
     }
@@ -106,9 +101,9 @@
         <div class="reg-banner">
           <div class="reg-check">✓</div>
           <div class="reg-title">This product is registered to</div>
-          <div class="reg-name">${reg.fullName || ''}</div>
-          <div class="reg-email">${reg.email || ''}</div>
-          ${reg.churchName ? '<div class="reg-church">' + reg.churchName + '</div>' : ''}
+          <div class="reg-name">${escapeText(reg.fullName)}</div>
+          <div class="reg-email">${escapeText(reg.email)}</div>
+          ${reg.churchName ? '<div class="reg-church">' + escapeText(reg.churchName) + '</div>' : ''}
         </div>
         <div class="info-card">
           <div class="info-row">
@@ -117,7 +112,7 @@
           </div>
           <div class="info-row">
             <span class="info-lbl">Hardware ID</span>
-            <span class="info-val">${reg.hwId || ''}</span>
+            <span class="info-val">${escapeText(reg.hwId)}</span>
           </div>
           <div class="info-row">
             <span class="info-lbl">Status</span>
@@ -155,19 +150,27 @@
             <div style="font-size:12px;color:#666;line-height:1.7;max-width:420px;margin:10px auto 0">
               AnchorCast is free &amp; open source. You can register from the main app or import an existing registration file to unlock this device immediately.
             </div>
-            <div class="hw-box" id="hwidBox">${hwId}</div>
+            <div class="hw-box" id="hwidBox">${escapeText(hwId)}</div>
             <div class="muted">Hardware ID for manual activation or support requests.</div>
             <div class="action-stack">
               <button class="btn-reg" id="registerNowBtn">Open registration form</button>
               <div id="regStatus" role="status" aria-live="polite"></div>
               <button class="btn-import" id="importLicenseBtn">Import registration file</button>
+              <details style="text-align:left;font-size:12px;color:#bbb">
+                <summary style="cursor:pointer;color:#e0bf6a">Paste activation link</summary>
+                <label for="activationLinkInput">Activation link from your email</label>
+                <textarea id="activationLinkInput" rows="3" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;margin:8px 0;padding:8px;background:#0d0d20;color:#eee;border:1px solid #555" placeholder="anchorcast://register?…"></textarea>
+                <button type="button" class="btn-reg" id="activateLinkBtn">Complete registration</button>
+                <div id="activationLinkStatus" role="status" aria-live="polite"></div>
+              </details>
               <button class="btn-copy" id="copyHwBtn">Copy hardware ID</button>
             </div>
             <div class="muted" style="margin-top:12px">
-              Already registered on another system? Import the file you received, or go back to the app and complete the email activation flow.
+              Registration links are specific to one computer. Use the email requested on this computer, or import its existing registration file.
             </div>
           </div>
         </div>`;
+      window.AnchorCastRegistrationLink?.bind(document, window.electronAPI, () => init());
       document.getElementById('registerNowBtn')?.addEventListener('click', async () => {
         const button = document.getElementById('registerNowBtn');
         const status = document.getElementById('regStatus');
@@ -193,18 +196,32 @@
         }
       });
       document.getElementById('importLicenseBtn')?.addEventListener('click', async () => {
-        const res = await window.electronAPI?.importLicenseFile?.();
-        if (res?.success) {
-          location.reload();
-          return;
-        }
-        if (res?.canceled) return;
-        const msg = res?.error || 'Could not import registration file.';
-        alert(msg);
+        const button = document.getElementById('importLicenseBtn');
+        const status = document.getElementById('regStatus');
+        if (button.disabled) return;
+        button.disabled = true;
+        status.textContent = '';
+        try {
+          const res = await window.electronAPI?.importLicenseFile?.();
+          if (res?.canceled) return;
+          if (!res?.success) throw new Error(res?.error || 'Could not read the registration file.');
+          if (res.hardwareId && res.hardwareId !== await window.electronAPI.getHardwareId()) {
+            throw new Error('This registration file belongs to another computer. Request registration from this computer.');
+          }
+          // File selection/parsing is not activation. Verify and persist through
+          // the same main-process path used by an email activation link.
+          const activated = await window.electronAPI.activateRegistration(res.fullName, res.email, res.token || res.key, res.churchName);
+          if (!activated?.success) throw new Error(activated?.error || 'The registration file could not be verified.');
+          await init();
+        } catch (error) {
+          status.textContent = error.message || 'Registration could not finish.';
+          status.style.color = '#e74c3c';
+        } finally { button.disabled = false; }
       });
     }
   }
 
+  window.electronAPI?.on?.('registration-complete', () => init());
   init();
 </script>
 </body></html>

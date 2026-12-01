@@ -1,0 +1,75 @@
+{
+  "project": "AnchorCast",
+  "version": "1.9.0",
+  "assembly": "anchorcastapp-clean-source-v1.9.0-r2",
+  "sources": [
+    {
+      "name": "Anchorcast_lastest(1).zip",
+      "sha256": "1c2b967c9ca762ffbe7cbaa90d6f2ac9f8241c40b5dd5b814e6810d1d610a32c",
+      "role": "Latest supplied complete desktop source"
+    },
+    {
+      "name": "AnchorCast_v1.8.2_Registration_Whisper_Detection_Fix.zip",
+      "sha256": "2935c6c5b3d068f61bc19c9eb4e6dd5277f2fde04a012a9dfa8b66fe3ccd563d",
+      "role": "Matching cumulative maintenance patch"
+    },
+    {
+      "repository": "https://github.com/anchorcastapp-team/anchorcastapp",
+      "commit": "e21bb9b8c2dbd2c6441154e4e87a0b7d2b903049",
+      "role": "Missing public source, license, NDI wrapper/build source, microphone worklet, signing helpers, website and manual workflow"
+    },
+    {
+      "name": "AnchorCast_Admin_Dashboard.zip",
+      "role": "Updated docs/pages/privacy.html only; online service and dashboard code stay in their separate repositories"
+    },
+    {
+      "name": "AnchorCast_README_SourceForge_Badges.zip",
+      "role": "Previously requested image-only README badges"
+    },
+    {
+      "name": "AnchorCast_v1.9.0_GitHub_Project.zip",
+      "sha256": "65b08a42c40f9a05284bf4333efce071252a3cc2516cec47ce6888be1128aa00",
+      "role": "Verified prior 1.9.0 source used as cleanup baseline"
+    },
+    {
+      "name": "AnchorCast_v1.9.0_Clean_GitHub_Project.zip",
+      "sha256": "c244119f1e1643dea7eaa6a55bb114813dbc8cfda8e9ec95d28528de462ae22d",
+      "role": "Exact clean-source r1 archive used for the recording-duration correction"
+    }
+  ],
+  "assemblyChanges": [
+    "Recovered missing application-owned source; retained latest desktop main.js and renderer fixes.",
+    "Added Mac NDI GYP settings and an Electron-targeted Mac build script; native compilation remains untested here.",
+    "Generated missing assets/icon.icns from existing assets/icon.png with the locked app-builder tool.",
+    "Added public registration config importer and read-only Mac build-input verifier.",
+    "Separated desktop verification/regression tests from private backend source dependencies.",
+    "Added Git exclusions, line-ending attributes and a read-only source CI workflow.",
+    "Excluded private server code and local runtimes/build products from the public archive.",
+    "Fixed notarization error exit reporting; kept the existing release-asset notarization workflow manual.",
+    "Refreshed current verification manifests for the intentional combined source.",
+    "Renumbered the unpublished 1.8.2 development source to the planned 1.9.0 release; updated app metadata, displayed versions, current release documents and verification manifests. Historical source names and internal implementation identifiers retain their original versions; superseded reports are removed by the subsequent cleanup.",
+    "Retired historical patch reports, patch installers/verifiers, their installer-only tests and unused scaffolding; retained runtime regressions and current source integrity manifests.",
+    "Archived released notes unchanged under documentation/releases and future SQL design under documentation/design.",
+    "Added default npm test for all current Node regression suites, safe legacy-file migration with external backups, and current feature test commands.",
+    "Corrected Mac Full/Light target architecture overrides so explicit ARM64/x64 build commands select the intended architecture; target formats, resources and hooks are retained.",
+    "Updated quick-start launchers and the obsolete recording-controls repair message; registration configuration, application data paths and dependency graph are unchanged.",
+    "Corrected recording-duration inspection to count streamed decoded PCM samples instead of FFmpeg progress timestamps; preserved trim limits and source/cancellation safeguards.",
+    "Added focused duration regression tests and enabled bundled-encoder discovery in the remaining recorder and synthetic voiceover suites.",
+    "Updated current documentation and verification records for r2; retained v1.9.0 Unreleased and the unchanged dependency lockfile."
+  ],
+  "publicConfiguration": "Template only. Import the existing public endpoint/verification keys before committing or building.",
+  "limits": [
+    "Does not reproduce unuploaded local edits after the supplied source archive.",
+    "No macOS/Windows installer compiled or signed in this Linux assembly environment.",
+    "No credentials used, external registration sent, deployment performed, or GitHub write made."
+  ],
+  "releaseStatus": "unreleased",
+  "versionHistory": {
+    "previousReleasedVersion": "1.8.1",
+    "developmentVersion": "1.8.2",
+    "developmentVersionPublished": false,
+    "nextReleaseVersion": "1.9.0"
+  },
+  "cleanupInventory": "documentation/maintenance/legacy-files.json",
+  "cleanupReport": "documentation/maintenance/CLEANUP_REPORT.md"
+}

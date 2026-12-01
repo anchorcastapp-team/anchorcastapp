@@ -244,7 +244,12 @@ button{font-family:var(--font);cursor:pointer}
     <span>Click · Drag to move · Corner to resize · Del to delete</span>
   </div>
 </div>
+<script src="js/presentation-data.js"></script>
 <script>
+  function escH(s) {
+    return String(s || '').replace(/[&<>"']/g, c =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
 const CW=1920,CH=1080;
 let presId=null,slides=[],cur=0,sel=null,sc=1,cvEl,cvRect;
 let dragging=false,resizing=false,dOff={x:0,y:0},dSlide=null;
@@ -303,13 +308,7 @@ function fitCanvas(){
 
 // ── Data ──────────────────────────────────────────────────────────────────────
 function blank(){return{bg:'#0a0a1e',bgImage:null,objects:[]};}
-function migrate(s){
-  if(s.objects)return{bg:s.bg||'#0a0a1e',bgImage:s.bgImage||null,objects:s.objects};
-  const obs=[];
-  if(s.title)obs.push({type:'text',text:s.title,font:'Cinzel',fontSize:s.titleSize||60,textColor:s.textColor||'#fff',x:120,y:300,w:1680,h:260,textAlign:'center',bold:true,italic:false,shadow:true,shadowColor:'#000000',shadowBlur:8,shadowOffsetX:0,shadowOffsetY:2,lineSpacing:1.25,letterSpacing:0,textTransform:'none',fontWeight:700,textBg:'#000',textBgAlpha:0,rotation:0});
-  if(s.body)obs.push({type:'text',text:s.body,font:'Crimson Pro',fontSize:s.bodySize||34,textColor:s.textColor||'#ddd',x:120,y:580,w:1680,h:380,textAlign:'center',bold:false,italic:false,shadow:true,shadowColor:'#000000',shadowBlur:8,shadowOffsetX:0,shadowOffsetY:2,lineSpacing:1.25,letterSpacing:0,textTransform:'none',fontWeight:400,textBg:'#000',textBgAlpha:0,rotation:0});
-  return{bg:s.bg||'#0a0a1e',bgImage:s.bgImage||null,objects:obs};
-}
+function migrate(s){return PresentationData.slide(s);}
 
 // ── Undo/Redo ─────────────────────────────────────────────────────────────────
 function snap(){undoStack.push(JSON.stringify({slides,cur,sel}));if(undoStack.length>MAXH)undoStack.shift();redoStack=[];updateHistBtns();}
@@ -488,13 +487,32 @@ function addShape(s){
   sel=slides[cur].objects.length-1;refresh();
 }
 function doAddImage(){document.getElementById('objImgIn').click();}
-function loadObjImg(input){
-  const file=input.files?.[0];if(!file)return;snap();
-  const src=file.path||URL.createObjectURL(file);
-  const slide=slides[cur];
-  if(sel!==null&&slide.objects[sel]?.type==='image'){slide.objects[sel].src=src;}
-  else{slide.objects.push({type:'image',src,x:360,y:190,w:1200,h:700,imgFit:'contain',imgOpacity:100,rotation:0});sel=slide.objects.length-1;}
-  refresh();input.value='';
+let _pendingPresentationImages=0;
+async function persistSlideImage(file) {
+  _pendingPresentationImages++;
+  try {
+  if(!/^image\/(png|jpeg|jpg|gif|webp|bmp)$/i.test(file.type||''))throw Error('Use a PNG, JPG, GIF, WebP or BMP image.');
+  if(file.size>20*1024*1024)throw Error('This image is too large. Use an image below 20 MB.');
+  const api=window.electronAPI;
+  if(api && !api.isWeb) {
+    const filePath=api.getPathForFile?.(file)||file.path;
+    if(!filePath||!api.importThemeBgFile)throw Error('The image import interface is missing. Apply the complete patch and restart.');
+    const result=await api.importThemeBgFile(filePath);
+    if(!result?.filePath)throw Error(result?.error||'The image could not be copied to the saved media folder.');
+    return result.filePath;
+  }
+  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Could not read this image.'));reader.readAsDataURL(file);});
+  } finally { _pendingPresentationImages--; }
+}
+async function loadObjImg(input){
+  const file=input.files?.[0];if(!file)return;
+  const target=slides[cur],selected=sel;
+  try {
+    const src=await persistSlideImage(file);if(!slides.includes(target))return;snap();
+    if(selected!==null&&target.objects[selected]?.type==='image')target.objects[selected].src=src;
+    else {target.objects.push({type:'image',src,x:360,y:190,w:1200,h:700,imgFit:'contain',imgOpacity:100,rotation:0});if(slides[cur]===target)sel=target.objects.length-1;}
+    refresh();
+  }catch(e){showToast('⚠ '+e.message);}finally{input.value='';}
 }
 
 // ── Background ────────────────────────────────────────────────────────────────
@@ -504,7 +522,11 @@ function setBg(){
   drawCanvas();drawSidebar();
 }
 function pickBgImg(){document.getElementById('bgImgIn').click();}
-function loadBgImg(input){const file=input.files?.[0];if(!file)return;snap();slides[cur].bgImage=file.path||URL.createObjectURL(file);syncBg();drawCanvas();drawSidebar();input.value='';}
+async function loadBgImg(input){
+  const file=input.files?.[0];if(!file)return;const target=slides[cur];
+  try {const src=await persistSlideImage(file);if(!slides.includes(target))return;snap();target.bgImage=src;syncBg();drawCanvas();drawSidebar();}
+  catch(e){showToast('⚠ '+e.message);}finally{input.value='';}
+}
 function clearBgImg(){snap();slides[cur].bgImage=null;syncBg();drawCanvas();drawSidebar();}
 function syncBg(){
   const slide=slides[cur];const bg=slide.bg||'#0a0a1e';
@@ -622,28 +644,30 @@ function sp(prop){
 function sg(axis){if(sel===null)return;const m={x:'pX',y:'pY',w:'pW',h:'pH'};slides[cur].objects[sel][axis]=parseInt(gv(m[axis]))||0;drawCanvas();}
 
 // ── Save ──────────────────────────────────────────────────────────────────────
+let _savingPresentation=false;
 async function savePres(addToSchedule=false){
+  if(_savingPresentation)return;
+  if(_pendingPresentationImages){showToast('Please wait for the image import to finish before saving.');return;}
   const name=document.getElementById('presName').value.trim()||'Untitled';
-  const pres={id:presId||String(Date.now()),name,type:'created',slideCount:slides.length,slides,importedAt:Date.now()};
-  if(window.electronAPI?.isWeb){
-    try{
-      const existing=await window.electronAPI.getCreatedPresentations()||[];
-      const idx=existing.findIndex(p=>p.id===pres.id);
-      if(idx>=0)existing[idx]=pres; else existing.unshift(pres);
-      const r=await window.electronAPI.saveCreatedPresentations(existing);
-      if(!r?.ok&&!r?.success){showToast('⚠ Save may have failed');return;}
-    }catch(e){console.error('Save failed',e);showToast('⚠ Save failed: '+e.message);return;}
-    showToast('✓ Saved');
-    setTimeout(()=>{if(window.opener)window.close(); else window.location.href='/';},600);
-    return;
-  }
-  if(window.electronAPI){
-    await window.electronAPI.presEditorSaved(pres);
-    if(addToSchedule && window.electronAPI.addPresentationToScheduleFromEditor){
-      window.electronAPI.addPresentationToScheduleFromEditor({id:pres.id,name:pres.name,type:'created'});
-    }
-  }
-  window.close();
+  const pres=PresentationData.normalize({id:presId||String(Date.now()),name,type:'created',slides,importedAt:Date.now()});
+  if(PresentationData.hasTemporaryImages(pres)){showToast('⚠ Re-select temporary slide images/backgrounds before saving.');return;}
+  _savingPresentation=true;
+  const buttons=[...document.querySelectorAll('button[onclick^="savePres"]')];buttons.forEach(b=>b.disabled=true);
+  try {
+    const api=window.electronAPI;
+    if(!api?.saveCreatedPresentations)throw Error('Presentation storage is unavailable. Keep this editor open and check the desktop installation.');
+    let payload={operation:'upsert',presentation:pres};
+    if(api.isWeb){const existing=await api.getCreatedPresentations()||[];payload=existing.filter(p=>String(p.id)!==pres.id);payload.unshift(pres);}
+    const result=await api.saveCreatedPresentations(payload);
+    if(result?.success!==true&&result?.ok!==true)throw Error(result?.error||'The presentation was not saved. Check the presentation main.js hook.');
+    presId=pres.id;
+    if(!api.isWeb) {
+      api.presEditorSaved({...pres,_persisted:true});
+      if(addToSchedule)api.addPresentationToScheduleFromEditor?.({id:pres.id,name:pres.name,type:'created'});
+      window.close();
+    }else {showToast('✓ Saved');setTimeout(()=>{if(window.opener)window.close();else window.location.href='/';},600);}
+  }catch(e){showToast('⚠ Save failed: '+e.message);}
+  finally{_savingPresentation=false;buttons.forEach(b=>b.disabled=false);}
 }
 
 async function doImportToLibrary(){
@@ -670,11 +694,7 @@ async function doImportToLibrary(){
 }
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
-function fu(p){
-  if(!p)return'';
-  if(p.startsWith('http')||p.startsWith('file://')||p.startsWith('media://')||p.startsWith('blob:'))return p;
-  return'file:///'+p.split('\\').join('/');
-}
+function fu(p){return PresentationData.mediaUrl(p);}
 function rgba(hex,a){const r=parseInt(hex.slice(1,3),16)||0,g=parseInt(hex.slice(3,5),16)||0,b=parseInt(hex.slice(5,7),16)||0;return'rgba('+r+','+g+','+b+','+a+')';}
 function sv(id,val){const e=document.getElementById(id);if(e)e.value=val;}
 function gv(id){return document.getElementById(id)?.value||'';}
@@ -745,8 +765,8 @@ function openScripturePicker() {
       <div data-idx="${i}" style="padding:8px 10px;border-radius:6px;border:1px solid var(--border);margin-bottom:4px;cursor:pointer;transition:background .1s"
         onmouseover="this.style.background='var(--card)'" onmouseout="this.style.background=''"
         onclick="insertScripture(${JSON.stringify(r).replace(/"/g,'&quot;')})">
-        <div style="font-size:10px;font-weight:700;color:var(--gold);margin-bottom:2px">${r.ref} · ${transSelect.value}</div>
-        <div style="font-size:12px;color:var(--text);line-height:1.4;font-family:'Crimson Pro',Georgia,serif">${r.text}</div>
+        <div style="font-size:10px;font-weight:700;color:var(--gold);margin-bottom:2px">${escH(r.ref)} · ${escH(transSelect.value)}</div>
+        <div style="font-size:12px;color:var(--text);line-height:1.4;font-family:'Crimson Pro',Georgia,serif">${escH(r.text)}</div>
       </div>`).join('');
   };
   

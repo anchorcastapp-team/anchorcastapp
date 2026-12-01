@@ -222,6 +222,7 @@
       top: 30px; right: 40px; align-items: flex-end;
     }
     .timer-display {
+      white-space: nowrap; font-variant-numeric: tabular-nums;
       font-family: 'Cinzel', serif;
       font-size: clamp(48px, 8vw, 120px);
       font-weight: 700;
@@ -394,6 +395,7 @@
   <div class="copyright-line" id="copyrightLine" style="display:none"></div>
 </div>
 
+<script src="js/timer-utils.js"></script>
 <script src="js/electron-shim.js"></script>
 <script>
   // ── All DOM refs — declared first so all functions can access them ─────────
@@ -1278,10 +1280,19 @@ function showVerse(data, options = {}) {
 
 
   function sanitizeProjectionSongHtml(html) {
+    // [SEC-HTML1] Strip all tags except safe inline/block subset.
+    // Then strip ALL attribute values that could carry executable content:
+    //   on* handlers (quoted, unquoted, backtick), style=, href=, src=, xlink:href=
     return String(html || '')
-      .replace(/<(?!\/?(?:b|strong|i|em|u|span|div|p|br)\b)[^>]*>/gi, '')
-      .replace(/ on\w+="[^"]*"/gi, '')
-      .replace(/ on\w+='[^']*'/gi, '');
+      .replace(/<(?!\/? (?:b|strong|i|em|u|span|div|p|br)\b)[^>]*>/gi, '')
+      // Unquoted event handlers: onX=value
+      .replace(/\bon\w+\s*=\s*[^\s>]*/gi, '')
+      // Double-quoted: on*="..." and style="..."
+      .replace(/\b(?:on\w+|style|href|src|xlink:href|action|formaction|data)\s*=\s*"[^"]*"/gi, '')
+      // Single-quoted
+      .replace(/\b(?:on\w+|style|href|src|xlink:href|action|formaction|data)\s*=\s*'[^']*'/gi, '')
+      // Backtick-quoted (template literal abuse)
+      .replace(/\b(?:on\w+|style|href|src)\s*=\s*`[^`]*`/gi, '');
   }
 
   function showSong(data, options = {}) {
@@ -1747,6 +1758,9 @@ function showVerse(data, options = {}) {
   let _blinkSpeed   = 1.0;   // seconds — decreases on each spacebar press
   let _timerEnded   = false; // true when countdown hits zero
   let _lastTimerPaint = 0;
+  let _timerStateRevision = 0;
+  let _timerStartedAt = null;
+  let _timerProjectionVisible = true;
 
   // Flash speed controlled via timer-flash-speed IPC from timer control window
 
@@ -1774,26 +1788,14 @@ function showVerse(data, options = {}) {
     stopTimer();
     _blinkSpeed  = 1.0;
     _timerEnded  = false;
-    document.documentElement.style.setProperty('--blink-speed', '1s');
-    timerMode    = data.mode || 'countdown';
-    timerOriginalSecs = data.seconds || 0;
-    timerWarnSecs = timerOriginalSecs <= 300 ? 60 : Math.ceil(timerOriginalSecs * 0.1);
-    const clientNow = Date.now();
-    const serverNow = Number(data.serverNow || clientNow);
-    const skewMs = clientNow - serverNow;
-    const startedAt = Number(data.startedAt || 0);
-    timerEndTime = 0;
-    if (startedAt > 0) {
-      if (data.mode === 'countdown') {
-        timerEndTime = startedAt + (timerOriginalSecs * 1000) + skewMs;
-      } else {
-        timerEndTime = startedAt + skewMs;
-      }
-    } else {
-      timerEndTime = data.mode === 'countdown'
-        ? clientNow + timerOriginalSecs * 1000
-        : clientNow;
-    }
+    document.documentElement.style.setProperty('--blink-speed', AnchorCastTimer.flashSpeed(data.flashSpeed) + 's');
+    timerMode = AnchorCastTimer.normalizeMode(data.mode);
+    timerOriginalSecs = Number(data.seconds) || 0;
+    timerWarnSecs = AnchorCastTimer.warningSeconds(timerOriginalSecs);
+    timerEndTime = AnchorCastTimer.baseline(data);
+    _timerStartedAt = data.startedAt ?? null;
+    _timerProjectionVisible = AnchorCastTimer.projectionIsVisible(data);
+    _lastTimerPaint = -Infinity;
     timerLabel.textContent = data.label || (timerMode === 'countdown' ? 'COUNTDOWN' : 'ELAPSED');
     if (data.position) applyTimerPosition(data.position);
     if (data.scale != null) applyTimerScale(data.scale);
@@ -1809,18 +1811,41 @@ function showVerse(data, options = {}) {
     else timerLabel.style.color = '';
     if (data.labelFont) timerLabel.style.fontFamily = "'" + data.labelFont + "', serif";
     else timerLabel.style.fontFamily = '';
-    timerLayer.classList.add('active');
+    timerLayer.classList.toggle('active', _timerProjectionVisible);
+    timerLayer.setAttribute('aria-hidden', String(!_timerProjectionVisible));
     updateTimer();
     timerInterval = setInterval(updateTimer, 100);
   }
 
   function stopTimer() {
+    _timerStateRevision++;
     clearInterval(timerInterval);
     timerInterval = null;
     timerLayer.classList.remove('active');
+    timerLayer.setAttribute('aria-hidden', 'true');
+    _timerStartedAt = null;
+    _timerProjectionVisible = true;
     timerDisp.classList.remove('warning', 'overtime');
     // Restore normal color when stopped
     timerDisp.style.color = timerDisp.dataset.userColor || '';
+  }
+
+  function syncTimerProjectionVisibility(state) {
+    if (!state || typeof state.running !== 'boolean') return;
+    _timerStateRevision++; // invalidate an older getTimerState() result
+    if (!state.running) { stopTimer(); return; }
+    if (timerInterval === null || _timerStartedAt !== state.startedAt) {
+      // Visibility can arrive before window hydration; the snapshot includes
+      // the original baseline and must not start a fresh countdown.
+      startTimer({ ...(state.data || {}), ...state });
+      return;
+    }
+    _timerProjectionVisible = AnchorCastTimer.projectionIsVisible(state);
+    // The full layer includes the title and overtime/conclusion message.
+    timerLayer.classList.toggle('active', _timerProjectionVisible);
+    timerLayer.setAttribute('aria-hidden', String(!_timerProjectionVisible));
+    _lastTimerPaint = -Infinity;
+    updateTimer();
   }
 
   function updateTimer() {
@@ -1832,11 +1857,10 @@ function showVerse(data, options = {}) {
     let   elapsed = 0;
 
     if (timerMode === 'countdown') {
-      elapsed = Math.max(0, timerEndTime - now);
-      const secs = Math.max(0, Math.floor(elapsed / 1000));
-      timerDisp.textContent = formatTime(secs);
-      const isWarning  = secs <= timerWarnSecs && secs > 0;
-      const isOvertime = secs === 0;
+      const frame = AnchorCastTimer.frame(timerEndTime, timerMode, timerWarnSecs, now);
+      timerDisp.textContent = frame.text;
+      const isWarning = frame.warning;
+      const isOvertime = frame.overtime;
       timerDisp.classList.toggle('warning',  isWarning);
       timerDisp.classList.toggle('overtime', isOvertime);
       if (isWarning || isOvertime) {
@@ -1849,8 +1873,7 @@ function showVerse(data, options = {}) {
         timerLabel.textContent = 'Thank you. Kindly conclude your session.';
       }
     } else {
-      elapsed = Math.max(0, now - timerEndTime);
-      timerDisp.textContent = formatTime(Math.floor(elapsed / 1000));
+      timerDisp.textContent = AnchorCastTimer.frame(timerEndTime, timerMode, timerWarnSecs, now).text;
     }
   }
 
@@ -1910,13 +1933,7 @@ function showVerse(data, options = {}) {
     if (_clockInterval) { clearInterval(_clockInterval); _clockInterval = null; }
   }
 
-  function formatTime(totalSecs) {
-    const h = Math.floor(totalSecs / 3600);
-    const m = Math.floor((totalSecs % 3600) / 60);
-    const s = totalSecs % 60;
-    if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-  }
+  function formatTime(totalSecs) { return AnchorCastTimer.formatTime(totalSecs); }
 
 
   // ── Central projection render engine ────────────────────────────────────────
@@ -2097,10 +2114,11 @@ function showVerse(data, options = {}) {
       if (data) showClock(data);
     }).catch(() => {});
     window.electronAPI.on('stop-timer',  stopTimer);
+    window.electronAPI.on('timer-visibility', syncTimerProjectionVisibility);
     // Flash speed control from timer window Flash Faster button
     window.electronAPI.on('timer-flash-speed', (data) => {
       // Fixed speeds: 0.25s when button held, 1s when released
-      const speed = data?.speed ?? 1;
+      const speed = AnchorCastTimer.flashSpeed(data?.speed);
       document.documentElement.style.setProperty('--blink-speed', speed + 's');
     });
     // Projection background control (standalone timer / greyed-out in main app)
@@ -2157,17 +2175,20 @@ function showVerse(data, options = {}) {
     // Sync timer state when projection window opens or reopens.
     // This handles the case where a timer was already running when the
     // projection window was closed and then reopened.
+    const restoreTimerRevision = _timerStateRevision;
     window.electronAPI.getTimerState?.().then(state => {
+      if (_timerStateRevision !== restoreTimerRevision) return;
       if (state?.running) {
         startTimer({
           ...(state.data || {}),
-          seconds:  Math.ceil(state.seconds || 0),
+          seconds:  state.seconds ?? 0,
           startedAt: state.startedAt,
           serverNow: state.serverNow || Date.now(),
           mode:     state.mode     || 'countdown',
           label:    state.label    || '',
           scale:    state.scale    || 1,
           position: state.position || 'edge',
+          projectionVisible: AnchorCastTimer.projectionIsVisible(state),
         });
       }
     }).catch(() => {});

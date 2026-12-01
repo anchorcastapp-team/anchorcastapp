@@ -216,7 +216,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
     <!-- OVERVIEW -->
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section active" id="sec-overview" data-topics="setup bible songs themes display remote output intelligence service">
-      <h1>AnchorCast <span class="version-badge">v1.7.0</span></h1>
+      <h1>AnchorCast <span class="version-badge">v1.9.0</span></h1>
       <div class="jump-links"><a href="#" onclick="showSection('quickstart');return false">Quick Start</a><a href="#" onclick="showSection('songs');return false">Songs</a><a href="#" onclick="showSection('presentations');return false">Presentations</a><a href="#" onclick="showSection('sermon-notes');return false">Sermon Notes</a><a href="#" onclick="showSection('countdown-timer');return false">Timer</a><a href="#" onclick="showSection('alerts-panel');return false">Alerts</a><a href="#" onclick="showSection('ndi');return false">NDI Output</a><a href="#" onclick="showSection('adaptive');return false">Adaptive AI</a><a href="#" onclick="showSection('archive');return false">Service Archive</a><a href="#" onclick="showSection('settings');return false">Settings</a><a href="#" onclick="showSection('troubleshoot');return false">Troubleshooting</a></div>
       <p class="lead">AI-powered worship presentation, live sermon transcription, and Bible verse display for churches. AnchorCast listens to your preacher in real time, automatically detects Bible verses being referenced, and displays them on a projection screen for the congregation.</p>
 
@@ -1252,11 +1252,15 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <ul>
         <li><strong>Start</strong> — Begin the timer and display it on the projection screen</li>
         <li><strong>Stop</strong> — Stop the timer and remove it from the projection</li>
+        <li><strong>Hide on Projection / Show on Projection</strong> — Hide or show the timer and its label without stopping it. The operator's Timer Monitor and quick-controls readout keep counting, including negative overtime. Showing it again restores the current value, not a fresh countdown. Slides, media and the clock stay unchanged. A new Start defaults to visible.</li>
         <li><strong>Scale +/−</strong> — Increase or decrease the timer text size on the projection</li>
       </ul>
 
       <h2>Warning Indicator</h2>
       <p>When the countdown reaches the final 10% of the original duration (minimum 1 minute for timers 5 minutes or shorter), the timer text turns red to warn that time is almost up.</p>
+      <h2>Overtime</h2>
+      <p>At <strong>00:00</strong>, the countdown continues as <strong>-00:01, -00:02, -00:03…</strong> while the red blinking continues. The negative value is the time spent beyond the speaker's allotted duration. The conclusion message stays visible, and <strong>Flash Faster</strong> remains available. Press <strong>Stop</strong> to end it or <strong>Start</strong> to begin a new timer. Closing and reopening the timer control or projection window during the same app session preserves the running overtime.</p>
+
 
       <div class="tip">
         <div class="tip-icon">💡</div>
@@ -2023,6 +2027,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </ul>
 
       <h2>Timer not showing on projection</h2>
+      <p>Check for <strong>Hidden on projection — still running</strong> in the timer controls. Select <strong>Show on Projection</strong> to restore the timer without restarting it.</p>
       <ul>
         <li>Make sure <strong>Go Live</strong> is enabled before starting the timer</li>
         <li>Check that the projection window is open (<span class="kbd">Ctrl+P</span>)</li>

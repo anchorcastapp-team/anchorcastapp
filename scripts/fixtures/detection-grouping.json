@@ -1,0 +1,1274 @@
+{
+  "notice": "Targeted regression fixtures derived from user-supplied diagnostic logs. No credentials, personal metadata, or full Bible databases. Times are relative to each excerpt.",
+  "sessions": {
+    "daniel": {
+      "settings": {
+        "confidenceThreshold": 0.75,
+        "displayMode": "manual"
+      },
+      "matches": [
+        {
+          "eventKey": "ref:Daniel 3:27:101",
+          "ref": "Daniel 3:27",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 27,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38449,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:27:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:26:101",
+          "ref": "Daniel 3:26",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 26,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38438,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:26:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:25:101",
+          "ref": "Daniel 3:25",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 25,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38428,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:25:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:24:101",
+          "ref": "Daniel 3:24",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 24,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38420,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:24:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:23:101",
+          "ref": "Daniel 3:23",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 23,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38414,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:23:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:22:101",
+          "ref": "Daniel 3:22",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 22,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38410,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:22:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:21:101",
+          "ref": "Daniel 3:21",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 21,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38405,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:21:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:20:101",
+          "ref": "Daniel 3:20",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 20,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38401,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:20:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:19:101",
+          "ref": "Daniel 3:19",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 19,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38398,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:19:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:18:101",
+          "ref": "Daniel 3:18",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 18,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38396,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:18:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:17:101",
+          "ref": "Daniel 3:17",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 17,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38394,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:17:101"
+        },
+        {
+          "eventKey": "ref:Daniel 3:16:101",
+          "ref": "Daniel 3:16",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 16,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 38392,
+          "sourceText": "Daniel chapter three verses 16 to 27",
+          "sourceTime": 37735,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Daniel 3:16:101"
+        }
+      ],
+      "lines": [
+        {
+          "time": 28036,
+          "text": "Your your"
+        },
+        {
+          "time": 28515,
+          "text": "Your"
+        },
+        {
+          "time": 29531,
+          "text": "Solid rock"
+        },
+        {
+          "time": 30046,
+          "text": "Which is"
+        },
+        {
+          "time": 30326,
+          "text": "10."
+        },
+        {
+          "time": 32540,
+          "text": "The same thing, you know,"
+        },
+        {
+          "time": 34148,
+          "text": "Those three Hebrews are are"
+        },
+        {
+          "time": 37738,
+          "text": "Guys in Daniel chapter three verses 16 to 27."
+        },
+        {
+          "time": 41061,
+          "text": "They declared that God was able to deliver them."
+        },
+        {
+          "time": 43112,
+          "text": "But even if he did not,"
+        },
+        {
+          "time": 45513,
+          "text": "They will not bow down to the golden. So"
+        }
+      ]
+    },
+    "john": {
+      "settings": {
+        "confidenceThreshold": 0.75,
+        "displayMode": "manual"
+      },
+      "matches": [
+        {
+          "eventKey": "ai:Isaiah 1:18:825:890",
+          "ref": "Isaiah 1:18",
+          "book": "Isaiah",
+          "chapter": 1,
+          "verse": 18,
+          "type": "ai",
+          "confidence": 0.95,
+          "status": "pending",
+          "createdAt": 293577,
+          "sourceText": "though your sins are Red as scarlet, They shall be white. As snow",
+          "sourceTime": 289480,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Isaiah 1:18:825:890"
+        },
+        {
+          "eventKey": "ai:1 John 1:9:768:810",
+          "ref": "1 John 1:9",
+          "book": "1 John",
+          "chapter": 1,
+          "verse": 9,
+          "type": "ai",
+          "confidence": 0.9,
+          "status": "pending",
+          "createdAt": 286706,
+          "sourceText": "if you confess your sins, you will forgive",
+          "sourceTime": 285728,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:1 John 1:9:768:810"
+        },
+        {
+          "eventKey": "keyword:1 John 1:9:658:686",
+          "ref": "1 John 1:9",
+          "book": "1 John",
+          "chapter": 1,
+          "verse": 9,
+          "type": "keyword",
+          "confidence": 0.88,
+          "status": "pending",
+          "createdAt": 275981,
+          "sourceText": "faithful And just To forgive",
+          "sourceTime": 275978,
+          "confirmation": "quotation",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "keyword:1 John 1:9:658:686"
+        },
+        {
+          "eventKey": "ai:1 John 1:9:575:603",
+          "ref": "1 John 1:9",
+          "book": "1 John",
+          "chapter": 1,
+          "verse": 9,
+          "type": "ai",
+          "confidence": 0.95,
+          "status": "pending",
+          "createdAt": 266666,
+          "sourceText": "if you confess our sins, God Is What What makes him Forgive us",
+          "sourceTime": 268986,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:1 John 1:9:575:603"
+        },
+        {
+          "eventKey": "keyword:1 John 1:9:399:421",
+          "ref": "1 John 1:9",
+          "book": "1 John",
+          "chapter": 1,
+          "verse": 9,
+          "type": "content",
+          "confidence": 0.95,
+          "status": "pending",
+          "createdAt": 248168,
+          "sourceText": "Tells us that if we confess our sins, God is faithful And just To forgive us our sins And to cleanse us",
+          "sourceTime": 258834,
+          "confirmation": "quotation",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "keyword:1 John 1:9:399:421"
+        },
+        {
+          "eventKey": "ai:Daniel 3:25:272:321",
+          "ref": "Daniel 3:25",
+          "book": "Daniel",
+          "chapter": 3,
+          "verse": 25,
+          "type": "ai",
+          "confidence": 0.85,
+          "status": "pending",
+          "createdAt": 245763,
+          "sourceText": "What God sustain That was point to god's presence",
+          "sourceTime": 240062,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Daniel 3:25:272:321"
+        }
+      ],
+      "lines": [
+        {
+          "time": 28036,
+          "text": "Your your"
+        },
+        {
+          "time": 28515,
+          "text": "Your"
+        },
+        {
+          "time": 29531,
+          "text": "Solid rock"
+        },
+        {
+          "time": 30046,
+          "text": "Which is"
+        },
+        {
+          "time": 30326,
+          "text": "10."
+        },
+        {
+          "time": 32540,
+          "text": "The same thing, you know,"
+        },
+        {
+          "time": 34148,
+          "text": "Those three Hebrews are are"
+        },
+        {
+          "time": 37738,
+          "text": "Guys in Daniel chapter three verses 16 to 27."
+        },
+        {
+          "time": 41061,
+          "text": "They declared that God was able to deliver them."
+        },
+        {
+          "time": 43112,
+          "text": "But even if he did not,"
+        },
+        {
+          "time": 45513,
+          "text": "They will not bow down to the golden. So"
+        },
+        {
+          "time": 235616,
+          "text": "Now what do you... What"
+        },
+        {
+          "time": 237577,
+          "text": "God sustain"
+        },
+        {
+          "time": 240064,
+          "text": "That was point to god's presence"
+        },
+        {
+          "time": 243743,
+          "text": "When it's hot during the day, God becomes a cloud."
+        },
+        {
+          "time": 244840,
+          "text": "His glowing"
+        },
+        {
+          "time": 248166,
+          "text": "Tells us that if we confess our sins,"
+        },
+        {
+          "time": 250041,
+          "text": "God is faithful"
+        },
+        {
+          "time": 251578,
+          "text": "And just"
+        },
+        {
+          "time": 253992,
+          "text": "To forgive us our sins"
+        },
+        {
+          "time": 256197,
+          "text": "And to cleanse us"
+        },
+        {
+          "time": 256627,
+          "text": "From"
+        },
+        {
+          "time": 257391,
+          "text": "All"
+        },
+        {
+          "time": 258839,
+          "text": "Unrighteousness."
+        },
+        {
+          "time": 259438,
+          "text": "I want you"
+        },
+        {
+          "time": 260198,
+          "text": "To take"
+        },
+        {
+          "time": 260967,
+          "text": "Care attention to"
+        },
+        {
+          "time": 262593,
+          "text": "That second part."
+        },
+        {
+          "time": 264556,
+          "text": "That if you confess our sins,"
+        },
+        {
+          "time": 265746,
+          "text": "God"
+        },
+        {
+          "time": 266258,
+          "text": "Is"
+        },
+        {
+          "time": 267547,
+          "text": "What"
+        },
+        {
+          "time": 268328,
+          "text": "What makes him"
+        },
+        {
+          "time": 268990,
+          "text": "Forgive us?"
+        },
+        {
+          "time": 272143,
+          "text": "Faithfulness."
+        },
+        {
+          "time": 274017,
+          "text": "He's faithful"
+        },
+        {
+          "time": 275297,
+          "text": "And just"
+        },
+        {
+          "time": 275979,
+          "text": "To forgive."
+        },
+        {
+          "time": 276497,
+          "text": "So"
+        },
+        {
+          "time": 277961,
+          "text": "God forgive us"
+        },
+        {
+          "time": 280079,
+          "text": "Because of his faithfulness to us."
+        },
+        {
+          "time": 281040,
+          "text": "He has said"
+        },
+        {
+          "time": 281479,
+          "text": "That"
+        },
+        {
+          "time": 285730,
+          "text": "You know, if you confess your sins, you will forgive. It says even though your sins are"
+        },
+        {
+          "time": 287856,
+          "text": "Red as scarlet,"
+        },
+        {
+          "time": 289044,
+          "text": "They shall be white."
+        },
+        {
+          "time": 289481,
+          "text": "As snow."
+        },
+        {
+          "time": 292215,
+          "text": "So when we confess our sin,"
+        },
+        {
+          "time": 294842,
+          "text": "God is not"
+        },
+        {
+          "time": 309438,
+          "text": "Not going to say, ah."
+        },
+        {
+          "time": 313633,
+          "text": "I have warned you many times. You keep on doing it. You keep on doing"
+        },
+        {
+          "time": 315944,
+          "text": "This time, there's no forgiveness."
+        },
+        {
+          "time": 318392,
+          "text": "Hallelujah."
+        },
+        {
+          "time": 321645,
+          "text": "That's why, you know, when they ask Jesus, how how"
+        }
+      ]
+    },
+    "philippians": {
+      "settings": {
+        "confidenceThreshold": 0.75,
+        "displayMode": "manual"
+      },
+      "matches": [
+        {
+          "eventKey": "ai:Philippians 1:6:2708:2758",
+          "ref": "Philippians 1:6",
+          "book": "Philippians",
+          "chapter": 1,
+          "verse": 6,
+          "type": "ai",
+          "confidence": 0.85,
+          "status": "pending",
+          "createdAt": 227238,
+          "sourceText": "God is faithful. He will get us to the finish line",
+          "sourceTime": 223607,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Philippians 1:6:2708:2758"
+        },
+        {
+          "eventKey": "ai:Philippians 1:6:2422:2473",
+          "ref": "Philippians 1:6",
+          "book": "Philippians",
+          "chapter": 1,
+          "verse": 6,
+          "type": "ai",
+          "confidence": 0.95,
+          "status": "pending",
+          "createdAt": 206906,
+          "sourceText": "God who started it, He will not abandon you halfway. He will see you through",
+          "sourceTime": 207376,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Philippians 1:6:2422:2473"
+        },
+        {
+          "eventKey": "ai:Philippians 1:27:2389:2407",
+          "ref": "Philippians 1:27",
+          "book": "Philippians",
+          "chapter": 1,
+          "verse": 27,
+          "type": "ai",
+          "confidence": 0.8,
+          "status": "pending",
+          "createdAt": 202967,
+          "sourceText": "Keep on holding on",
+          "sourceTime": 201650,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Philippians 1:27:2389:2407"
+        },
+        {
+          "eventKey": "ai:Philippians 1:4:2281:2296",
+          "ref": "Philippians 1:4",
+          "book": "Philippians",
+          "chapter": 1,
+          "verse": 4,
+          "type": "ai",
+          "confidence": 0.85,
+          "status": "pending",
+          "createdAt": 202960,
+          "sourceText": "Through prayers",
+          "sourceTime": 193290,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Philippians 1:4:2281:2296"
+        },
+        {
+          "eventKey": "ai:Philippians 1:6:1837:1888",
+          "ref": "Philippians 1:6",
+          "book": "Philippians",
+          "chapter": 1,
+          "verse": 6,
+          "type": "ai",
+          "confidence": 0.95,
+          "status": "pending",
+          "createdAt": 162575,
+          "sourceText": "He who began a good work in us. Will be faithful to Complete it",
+          "sourceTime": 163344,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Philippians 1:6:1837:1888"
+        },
+        {
+          "eventKey": "content:Philippians 1:6:1180:1268",
+          "ref": "Philippians 1:6",
+          "book": "Philippians",
+          "chapter": 1,
+          "verse": 6,
+          "type": "ai",
+          "confidence": 0.95,
+          "status": "pending",
+          "createdAt": 120178,
+          "sourceText": "Work. Bible says, Being confident Of is very thing. That he who began a good work in you Will Complete it Until the day of Christ.",
+          "sourceTime": 131953,
+          "confirmation": "quotation",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "content:Philippians 1:6:1180:1268"
+        },
+        {
+          "eventKey": "ref:Philippians 1:6:1098",
+          "ref": "Philippians 1:6",
+          "book": "Philippians",
+          "chapter": 1,
+          "verse": 6,
+          "type": "direct",
+          "confidence": 0.97,
+          "status": "pending",
+          "createdAt": 105298,
+          "sourceText": "Philippians 1:6",
+          "sourceTime": 104640,
+          "confirmation": "reference",
+          "autoEligible": true,
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ref:Philippians 1:6:1098"
+        },
+        {
+          "eventKey": "ai:Romans 12:2:793:887",
+          "ref": "Romans 12:2",
+          "book": "Romans",
+          "chapter": 12,
+          "verse": 2,
+          "type": "ai",
+          "confidence": 0.75,
+          "status": "pending",
+          "createdAt": 88144,
+          "sourceText": "Whenever the holy spirit convicts you, Of what you are doing wrong or what you have done wrong",
+          "sourceTime": 82453,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Romans 12:2:793:887"
+        },
+        {
+          "eventKey": "ai:1 John 1:9:699:792",
+          "ref": "1 John 1:9",
+          "book": "1 John",
+          "chapter": 1,
+          "verse": 9,
+          "type": "ai",
+          "confidence": 0.85,
+          "status": "pending",
+          "createdAt": 88141,
+          "sourceText": "Do not allow guilt to drive you away from God. Respond to conviction With sincere repentance.",
+          "sourceTime": 79720,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:1 John 1:9:699:792"
+        },
+        {
+          "eventKey": "ai:1 John 3:10:625:644",
+          "ref": "1 John 3:10",
+          "book": "1 John",
+          "chapter": 3,
+          "verse": 10,
+          "type": "ai",
+          "confidence": 0.75,
+          "status": "pending",
+          "createdAt": 67803,
+          "sourceText": "a true child of God",
+          "sourceTime": 64626,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:1 John 3:10:625:644"
+        },
+        {
+          "eventKey": "ai:Matthew 10:33:546:600",
+          "ref": "Matthew 10:33",
+          "book": "Matthew",
+          "chapter": 10,
+          "verse": 33,
+          "type": "ai",
+          "confidence": 0.85,
+          "status": "pending",
+          "createdAt": 67790,
+          "sourceText": "Deny Jesus. How many times? Once To your final chapter",
+          "sourceTime": 60605,
+          "confirmation": "suggestion",
+          "autoEligible": false,
+          "holdReason": "quotation-not-distinctive",
+          "presentationState": "held",
+          "presentationReason": "manual-mode",
+          "id": "ai:Matthew 10:33:546:600"
+        }
+      ],
+      "lines": [
+        {
+          "time": 10000,
+          "text": "A right for"
+        },
+        {
+          "time": 10259,
+          "text": "Kids."
+        },
+        {
+          "time": 11360,
+          "text": "I say, hey."
+        },
+        {
+          "time": 15307,
+          "text": "It's it's it's it's many times, though."
+        },
+        {
+          "time": 17434,
+          "text": "Hallelujah."
+        },
+        {
+          "time": 19736,
+          "text": "Just seven times,"
+        },
+        {
+          "time": 23155,
+          "text": "Because that's, like,"
+        },
+        {
+          "time": 24761,
+          "text": "The the extent of our"
+        },
+        {
+          "time": 27072,
+          "text": "Of our limit... And that's"
+        },
+        {
+          "time": 28524,
+          "text": "Our limitation. In fact,"
+        },
+        {
+          "time": 31361,
+          "text": "I don't even know if many of us can even last several times."
+        },
+        {
+          "time": 32957,
+          "text": "Because"
+        },
+        {
+          "time": 35522,
+          "text": "Many of us, like, three times they strike."
+        },
+        {
+          "time": 37644,
+          "text": "Hallelujah."
+        },
+        {
+          "time": 39873,
+          "text": "Do you understand what I'm saying?"
+        },
+        {
+          "time": 41145,
+          "text": "Because how many..."
+        },
+        {
+          "time": 41485,
+          "text": "Been"
+        },
+        {
+          "time": 42601,
+          "text": "Be... Let's be honest."
+        },
+        {
+          "time": 43721,
+          "text": "I haven't know a few guys."
+        },
+        {
+          "time": 45437,
+          "text": "Somebody is doing it today."
+        },
+        {
+          "time": 45852,
+          "text": "Again."
+        },
+        {
+          "time": 49086,
+          "text": "You told him a game in second confidence."
+        },
+        {
+          "time": 50034,
+          "text": "Is new."
+        },
+        {
+          "time": 51730,
+          "text": "That's our confidence in life."
+        },
+        {
+          "time": 53094,
+          "text": "Deny Jesus."
+        },
+        {
+          "time": 54637,
+          "text": "How many times?"
+        },
+        {
+          "time": 57699,
+          "text": "Once"
+        },
+        {
+          "time": 60607,
+          "text": "To your final chapter."
+        },
+        {
+          "time": 61960,
+          "text": "That's why"
+        },
+        {
+          "time": 64627,
+          "text": "Some... A a a true child of God"
+        },
+        {
+          "time": 66241,
+          "text": "Will always be"
+        },
+        {
+          "time": 68474,
+          "text": "Quick to repent, never they go astray."
+        },
+        {
+          "time": 72814,
+          "text": "Do not allow guilt to drive you away from God."
+        },
+        {
+          "time": 75535,
+          "text": "Respond to conviction"
+        },
+        {
+          "time": 79721,
+          "text": "With sincere repentance. Whenever the holy spirit convicts you,"
+        },
+        {
+          "time": 82455,
+          "text": "Of what you are doing wrong or what you have done wrong,"
+        },
+        {
+          "time": 86648,
+          "text": "Respond with sincere... Again, I keep on sincere repentance."
+        },
+        {
+          "time": 88943,
+          "text": "Not wishy washy mouth, please."
+        },
+        {
+          "time": 90494,
+          "text": "Sincere repentance."
+        },
+        {
+          "time": 91852,
+          "text": "Confession,"
+        },
+        {
+          "time": 93464,
+          "text": "And a renewed"
+        },
+        {
+          "time": 94832,
+          "text": "Obedience."
+        },
+        {
+          "time": 95517,
+          "text": "To God."
+        },
+        {
+          "time": 96785,
+          "text": "Alright."
+        },
+        {
+          "time": 99618,
+          "text": "God is also faithful to complete his work."
+        },
+        {
+          "time": 104643,
+          "text": "Philippians 1:6. Share this on her way."
+        },
+        {
+          "time": 105658,
+          "text": "We'll run up."
+        },
+        {
+          "time": 110272,
+          "text": "God is also faithful to his"
+        },
+        {
+          "time": 110776,
+          "text": "Work."
+        },
+        {
+          "time": 112835,
+          "text": "Bible says,"
+        },
+        {
+          "time": 114373,
+          "text": "Being confident"
+        },
+        {
+          "time": 116247,
+          "text": "Of is very thing."
+        },
+        {
+          "time": 120172,
+          "text": "That he who began a good work in you"
+        },
+        {
+          "time": 121191,
+          "text": "Will"
+        },
+        {
+          "time": 122987,
+          "text": "Complete it"
+        },
+        {
+          "time": 125289,
+          "text": "Until the day of Christ."
+        },
+        {
+          "time": 127160,
+          "text": "God is"
+        },
+        {
+          "time": 129210,
+          "text": "Com... Is committed to whatever"
+        },
+        {
+          "time": 131955,
+          "text": "Starts. It doesn't start and then leave us dry a lot."
+        },
+        {
+          "time": 136918,
+          "text": "He's committed to the spiritual transformation in his children."
+        },
+        {
+          "time": 138351,
+          "text": "He's committed to seeing his children through"
+        },
+        {
+          "time": 140401,
+          "text": "Every journey he, you know, he he"
+        },
+        {
+          "time": 144594,
+          "text": "He starts with them. He does not merely save us and just abandon us."
+        },
+        {
+          "time": 145863,
+          "text": "It does not merely"
+        },
+        {
+          "time": 148505,
+          "text": "Know, bring us into a place and just abandon us. No."
+        },
+        {
+          "time": 149619,
+          "text": "He remains faithful."
+        },
+        {
+          "time": 152278,
+          "text": "To see through everything that he has started."
+        },
+        {
+          "time": 156617,
+          "text": "And that's our confidence in life that God is faithful."
+        },
+        {
+          "time": 157722,
+          "text": "He will see us through."
+        },
+        {
+          "time": 160123,
+          "text": "He who began a good work in us."
+        },
+        {
+          "time": 161728,
+          "text": "Will be faithful to"
+        },
+        {
+          "time": 163345,
+          "text": "Complete it."
+        },
+        {
+          "time": 165138,
+          "text": "Doesn't start... You know, it's like"
+        },
+        {
+          "time": 167107,
+          "text": "An artist that starts drawing."
+        },
+        {
+          "time": 169657,
+          "text": "Or a sculpture or"
+        },
+        {
+          "time": 171626,
+          "text": "A sculptor."
+        },
+        {
+          "time": 173494,
+          "text": "That starts, you know, making something"
+        },
+        {
+          "time": 177270,
+          "text": "Know, if you don't finish the job, it is difficult for"
+        },
+        {
+          "time": 179223,
+          "text": "The beauty of that thing to come out."
+        },
+        {
+          "time": 182393,
+          "text": "So they keep on working on it, working on until"
+        },
+        {
+          "time": 183487,
+          "text": "It is"
+        },
+        {
+          "time": 185449,
+          "text": "Know, completely"
+        },
+        {
+          "time": 186902,
+          "text": "Completely done."
+        },
+        {
+          "time": 189554,
+          "text": "So don't despise your season of growth."
+        },
+        {
+          "time": 191001,
+          "text": "Corporate"
+        },
+        {
+          "time": 191847,
+          "text": "With God."
+        },
+        {
+          "time": 193291,
+          "text": "Through prayers."
+        },
+        {
+          "time": 194493,
+          "text": "To make sure that"
+        },
+        {
+          "time": 196626,
+          "text": "What if I don't give up"
+        },
+        {
+          "time": 197807,
+          "text": "Whenever"
+        },
+        {
+          "time": 200305,
+          "text": "The challenges are or situation may be,"
+        },
+        {
+          "time": 201652,
+          "text": "Keep on holding on"
+        },
+        {
+          "time": 203635,
+          "text": "You know that God who started it,"
+        },
+        {
+          "time": 205942,
+          "text": "He will not abandon you halfway."
+        },
+        {
+          "time": 207377,
+          "text": "He will see you through."
+        },
+        {
+          "time": 208320,
+          "text": "So you keep"
+        },
+        {
+          "time": 208829,
+          "text": "Going on."
+        },
+        {
+          "time": 209594,
+          "text": "Step"
+        },
+        {
+          "time": 210618,
+          "text": "After step."
+        },
+        {
+          "time": 211992,
+          "text": "Day after day."
+        },
+        {
+          "time": 213609,
+          "text": "Prayer after prayer."
+        },
+        {
+          "time": 215572,
+          "text": "Effort after effort,"
+        },
+        {
+          "time": 216268,
+          "text": "You know?"
+        },
+        {
+          "time": 217972,
+          "text": "And we keep on going."
+        },
+        {
+          "time": 221814,
+          "text": "Day after, you keep on pushing, keep on going, keep on going because, you know, God is faithful."
+        },
+        {
+          "time": 223608,
+          "text": "He will get us to the finish line."
+        },
+        {
+          "time": 224535,
+          "text": "Amen."
+        },
+        {
+          "time": 226245,
+          "text": "Corporate with God."
+        },
+        {
+          "time": 227253,
+          "text": "Through"
+        },
+        {
+          "time": 230937,
+          "text": "You know, his word is pray... Whatever it is, your prayer, obedience,"
+        },
+        {
+          "time": 233073,
+          "text": "Spirituality, whatever it is, keep on just going."
+        }
+      ]
+    }
+  }
+}

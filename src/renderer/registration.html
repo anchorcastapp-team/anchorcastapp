@@ -67,6 +67,9 @@
   .footer{color:#999}
   .status:empty{display:none}
   .continue-panel #status{margin:0 0 10px}
+  .activation-link{margin:10px 0;text-align:left;font-size:12px;color:#bbb}
+  .activation-link summary{cursor:pointer;color:#e0bf6a}
+  .activation-link textarea{width:100%;resize:vertical;min-height:62px;background:#0d0d20;color:#eee;border:1px solid #555;border-radius:5px;padding:8px;margin:8px 0;font:12px/1.4 monospace}
 </style>
 </head><body>
 
@@ -139,13 +142,22 @@
 <!-- Remains accessible on the form, while sending, on errors and after success. -->
 <div class="continue-panel">
   <div class="status" id="status" role="status" aria-live="polite"></div>
+  <details class="activation-link">
+    <summary>Paste activation link</summary>
+    <label for="activationLinkInput">Activation link from your email</label>
+    <textarea id="activationLinkInput" rows="2" autocomplete="off" spellcheck="false" placeholder="anchorcast://register?…"></textarea>
+    <button type="button" class="btn btn-secondary" id="activateLinkBtn">Complete registration</button>
+    <div class="status" id="activationLinkStatus" role="status" aria-live="polite"></div>
+  </details>
   <button type="button" class="btn btn-secondary" id="skipBtn" onclick="skipRegistration()">Continue without registering</button>
   <p class="continue-note">Use the basic features now. Additional Bible translations, NDI, Remote Control and AI Transcription still require registration. Register later from <b>Help → Registration</b>.</p>
   <div class="status" id="skipStatus" role="status" aria-live="polite"></div>
 </div>
 <div class="footer">Already have a link? Click it in your email client to activate.</div>
 
+<script src="js/registration-link.js"></script>
 <script>
+  window.AnchorCastRegistrationLink?.bind(document, window.electronAPI, () => window.close());
   // On load: check if email was already sent — show success screen if so
   (async () => {
     try {
@@ -184,8 +196,8 @@
     document.getElementById('sendBtn').textContent = '📧 Send Registration Email';
   }
 
-  function showSuccess(email) {
-    document.getElementById('status').textContent = '';
+  function showSuccess(email, warning) {
+    document.getElementById('status').textContent = warning || '';
     document.getElementById('sentToBox').textContent = '✉ Email sent to: ' + email;
     document.getElementById('formView').style.display = 'none';
     document.getElementById('successView').classList.add('show');
@@ -231,7 +243,7 @@
     try {
       const r = await window.electronAPI.sendRegistrationEmail(name, email, church);
       if (r?.success) {
-        showSuccess(email);
+        showSuccess(email, r.warning);
       } else {
         status.style.color='#e74c3c';
         status.textContent='❌ ' + (r?.error || 'Failed to send. Retry or choose Continue without registering.');

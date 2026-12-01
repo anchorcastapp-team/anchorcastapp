@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const http = require('http');
+const crypto = require('crypto');
 const { EventEmitter } = require('events');
 
 const app = express();
@@ -13,6 +14,48 @@ const emitter = new EventEmitter();
 const DATA_DIR = path.join(os.homedir(), '.anchorcast');
 const PRESETS_ASSETS = path.join(DATA_DIR, 'PresetAssets');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// [SEC-F12] Content-Security-Policy on all responses
+app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy',
+    "default-src 'self'; " +
+    "script-src 'self' 'unsafe-inline'; " +
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+    "font-src 'self' data: https://fonts.gstatic.com; " +
+    "media-src media: blob: 'self'; " +
+    "connect-src 'self' https://api.anthropic.com https://api.deepgram.com wss://api.deepgram.com wss://*.deepgram.com https://api.openai.com https://lrclib.net https://api.genius.com https://genius.com; " +
+    "img-src 'self' data: blob: https:; " +
+    "worker-src 'self' blob:"
+  );
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
+
+// [SEC-F1/F2/F10] Settings-level token for protecting sensitive HTTP endpoints.
+// Generated at server startup; shared with Electron main process via emitter.
+// Only localhost can call the sensitive endpoints (operator's own machine).
+let _serverToken = '';
+function setServerToken(tok) { _serverToken = String(tok || ''); }
+emitter.on('server-token', setServerToken);
+
+// Middleware: allow only from loopback, or if a valid server token is present
+function requireLocalOrToken(req, res, next) {
+  const addr = req.socket?.remoteAddress || '';
+  const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+  if (isLoopback) return next(); // Electron IPC calls come from localhost
+  const tok = req.headers['x-server-token'] || req.query._st || '';
+  if (_serverToken && tok === _serverToken) return next();
+  return res.status(403).json({ error: 'Forbidden' });
+}
+
+// [SEC-F1] Sensitive fields never returned in GET /api/settings
+const SENSITIVE_SETTINGS_KEYS = [
+  'claudeApiKey','deepgramApiKey','geniusApiKey',
+  'remotePin','remoteAdminPin','remoteScripturePin',
+  'remoteSongsPin','remoteMediaPin','remoteMonitorPin',
+];
+
 if (!fs.existsSync(PRESETS_ASSETS)) fs.mkdirSync(PRESETS_ASSETS, { recursive: true });
 
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
@@ -65,10 +108,18 @@ app.get('/api/settings', (req, res) => {
     hideGetStarted: false,
   };
   const settings = Object.assign({}, defaults, readJSON(SETTINGS_FILE));
+  // [SEC-F1] Never expose API keys or PINs over the network
+  const addr = req.socket?.remoteAddress || '';
+  const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+  const tok = req.headers['x-server-token'] || req.query._st || '';
+  const trustedCaller = isLoopback || (_serverToken && tok === _serverToken);
+  if (!trustedCaller) {
+    SENSITIVE_SETTINGS_KEYS.forEach(k => delete settings[k]);
+  }
   res.json(settings);
 });
 
-app.post('/api/settings', (req, res) => {
+app.post('/api/settings', requireLocalOrToken, (req, res) => {
   const current = readJSON(SETTINGS_FILE, {});
   const hasWrapped = req.body && req.body._settings;
   const settings = hasWrapped ? req.body._settings : req.body;
@@ -579,7 +630,7 @@ function _handleServerSideProjection(action, data) {
   }
 }
 
-app.post('/api/control', (req, res) => {
+app.post('/api/control', requireLocalOrToken, (req, res) => {
   const { action, data } = req.body || {};
   if (!action || typeof action !== 'string' || !VALID_CONTROL_ACTIONS.includes(action)) {
     return res.status(400).json({ error: 'Invalid action' });
@@ -613,7 +664,7 @@ app.post('/api/control', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/control/pending', (req, res) => {
+app.get('/api/control/pending', requireLocalOrToken, (req, res) => {
   const afterId = parseInt(req.query.after) || 0;
   const cmds = pendingControlCommands.filter(c => c.id > afterId);
   res.json({ commands: cmds });
