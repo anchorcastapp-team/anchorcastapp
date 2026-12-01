@@ -1,33 +1,6 @@
 # ⚓ AnchorCast v1.9.0
 ### *Free & Open-Source AI Church Presentation Software*
 
-**Upcoming release — v1.9.0 is not yet published.** It consolidates the registration, macOS Whisper setup, Scripture waiting-state and presentation/PDF fixes developed under the unreleased v1.8.2 label. See the [v1.9.0 release notes](RELEASE_NOTE_v1.9.0.md) and [release preparation guide](V1.9.0_RELEASE_UPDATE_README.md).
-
-**Recording duration correction:** MP3 inspection now counts decoded audio samples, resolving the duration mismatch that could reject a full recording as an invalid trim. Run `npm run test:audio` for the audio regression checks; current verification results are recorded in `COMPLETE_PROJECT_TEST_RESULTS.json`.
-
-**v1.8.0:** reusable intro/closing voiceovers, original instrumental background, non-destructive finished MP3 exports, and the preceding detection/recorder/timer improvements. See [archived release notes](documentation/releases/RELEASE_NOTE_v1.8.0.md) and the [current build guide](GITHUB_UPDATE_GUIDE.md). Optional OpenAI voice generation uses your API account and may incur provider charges; prepared clips and imported narration can be reused offline.
-
-
-**Maintainers updating the GitHub repository:** start with [GITHUB_UPDATE_GUIDE.md](GITHUB_UPDATE_GUIDE.md). This is the complete source for the upcoming v1.9.0 desktop application and website. The registration service and admin dashboard are maintained in their separate repositories. Preserve your configured public `src/registration-service.json` before replacing files. Native Python/model/NDI build inputs remain on your build machine. This clean source package retires old patch installers, patch manifests and historical test reports; released notes are kept under [documentation/releases/](documentation/releases/README.md). The [cleanup report](documentation/maintenance/CLEANUP_REPORT.md) lists every retired or relocated file and the validation limits.
-
-<p align="center">
-  <a href="https://github.com/anchorcastapp-team/anchorcastapp/stargazers">
-    <img src="https://img.shields.io/github/stars/anchorcastapp-team/anchorcastapp?style=for-the-badge" />
-  </a>
-  <a href="https://github.com/anchorcastapp-team/anchorcastapp/releases">
-    <img src="https://img.shields.io/github/v/release/anchorcastapp-team/anchorcastapp?style=for-the-badge&label=version" />
-  </a>
-  <a href="https://github.com/anchorcastapp-team/anchorcastapp/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/anchorcastapp-team/anchorcastapp?style=for-the-badge" />
-  </a>
-  <a href="https://github.com/anchorcastapp-team/anchorcastapp/issues">
-    <img src="https://img.shields.io/github/issues/anchorcastapp-team/anchorcastapp?style=for-the-badge" />
-  </a>
-  <a href="https://www.anchorcastapp.com">
-    <img src="https://img.shields.io/badge/website-anchorcastapp.com-blue?style=for-the-badge" />
-  </a>
-</p>
-
 <!-- SourceForge recognition: image links only; no JavaScript required. -->
 <p align="center">
   <strong>Recognized on SourceForge</strong>
