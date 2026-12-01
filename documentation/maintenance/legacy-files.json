@@ -1,0 +1,569 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "1.9.0",
+  "baselineArchive": "AnchorCast_v1.9.0_GitHub_Project.zip",
+  "baselineSha256": "65b08a42c40f9a05284bf4333efce071252a3cc2516cec47ce6888be1128aa00",
+  "notes": "Only unchanged listed files are eligible. Text hashes normalize CRLF to LF. Modified or linked files are preserved. Also includes the two superseded unpublished 1.8.2 release guides.",
+  "files": [
+    {
+      "path": "AUDIO_UI_INSTALL_AND_TEST_NOTES.md",
+      "sha256": "d129270fae2d82d86095981080364381ca858505e5a85b9339c5b2f04983d093",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "AUDIO_UI_PATCH_MANIFEST.json",
+      "sha256": "ccc9476198663b1151836797f2d17aeb6999e70a966242c304a9d20c9b5562ba",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "AUDIO_UI_TEST_RESULTS.json",
+      "sha256": "431ccfe30e95c66a4c1a14c390dfad52de5e59eba89d2ae8370c964c525fcdd5",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "AnchorCast_README.md",
+      "sha256": "1324e3c9bcc01483124d16cf52658a190a35ffa5d2771a72de11e2ef48a0c3b6",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "CHANGELOG_v1.8.1_ENTRY.md",
+      "sha256": "6099777a74e9544b381821c648ea33c3ce70d4773a3d2f51bd3dcfb3ff518af5",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "DETECTION_TEST_RESULTS.json",
+      "sha256": "9053093115553ca7c8d88d68daaa637a991378a7308bdd6c8d90cce4f5c7d443",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "MAINTENANCE_FIX_README_v1.8.2.md",
+      "sha256": "58d598c41c749e7072394359f6a82ac0d9c942044f5aeac51c2a44925d26cf59",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "MAINTENANCE_TEST_RESULTS.json",
+      "sha256": "40b8c8c7d3963ec2e859a30bdfe0bfb6b0fd3eb2d9eb801ae34fbf64a09ae32e",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "MANUAL_INSTALL_v1.8.1.md",
+      "sha256": "b35baa2c3c9b5c5bcd819aa872582e2b550675395a7420f70610f2a9d6948baa",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "MANUAL_PRESENTATIONS_FIX_v1.8.1.md",
+      "sha256": "b4f22905f9d5e41485fe63ca5c68c2a140b670dd57a92f0774c652bf69ae23c3",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "NETWORK_REGISTRATION_FIX.md",
+      "sha256": "cca453bd7bdafa53c85d89510e881f49569bc3a66301f40e085c792b707eee5f",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "NETWORK_REGISTRATION_TEST_RESULTS.json",
+      "sha256": "ad45f3614a4cf28e644b7ca084128318e4d6f8e31717c3f3d19c171a6210c5a8",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PDF_BUILD_CONFIG_SNIPPET.txt",
+      "sha256": "eb854cd621180fe776bda98146dd486bd11645e8143811104acc9da983425e57",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PDF_LIFECYCLE_FIX_TEST_RESULTS.json",
+      "sha256": "70ee1ebe7469b7a3f21c164283e3c51235f99092767c534439a0648ac5d65289",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PDF_LIFECYCLE_FIX_v1.8.2.md",
+      "sha256": "e80de0087f9c43a0e45b1b1217b0476ce59fdc2ebb0579cae621a3969e09d4e1",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PDF_RENDERER_INSTALL_v1.8.2.md",
+      "sha256": "5d76799df9a6b59666b10d532ab2eb67be9cdee4200a8a42f12da93d1e1c4886",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PDF_RENDERER_TEST_RESULTS.json",
+      "sha256": "b3415333a11d2ed964a66dd6b011f870eca5cfac35d8e0e1f0b40fcc95dbd4fb",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PRESENTATIONS_TEST_RESULTS.json",
+      "sha256": "54312e0e6b7b5d943411741389716d00727c2fab5df7800395ca008339c2d5de",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PRESENTATION_MAIN_HOOK.txt",
+      "sha256": "303fc7b35a56f701c38749ec22e45fce528ab44a3a395aa42cabd54a38b1b3bf",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PRESENTATION_PYTHON_PATH_FIX_NOTES.md",
+      "sha256": "adf415ca6a5cef950b0f6eb41f78e3c8f62fd4dbbf0cefdc071ebe055fbfb6ee",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "PRESENTATION_PYTHON_PATH_TEST_RESULTS.json",
+      "sha256": "dcc052c98e2e1e0bfb239f39854d19e009b98bb47e6ad0cf3f712874df4a3169",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "README_v1.8.1_PATCH.md",
+      "sha256": "7a7336b4356878ca311abc334a67f65bebd7c55c8c85d2cd569081a69492306c",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDER_INDICATOR_NOTES.md",
+      "sha256": "0394fcb892b3b48beae7c18c9669538bac541b31e904993bf331a6ec7934443a",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDER_INDICATOR_PATCH_MANIFEST.json",
+      "sha256": "45e361029c33ad3d1569340fc7aed502f9861f56b4c1017d3e10d8dec36c3b58",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDER_INDICATOR_TEST_RESULTS.json",
+      "sha256": "eed46871c3e41e781b3850eb02edaefdf33617075ea87b1b27be3fd460f3946d",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDER_WINDOW_FIX_NOTES.md",
+      "sha256": "0ea3ef5552dda1bba72488b652c8c098bfb456de64cf5e1fffbcf9a43dab288a",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDER_WINDOW_PATCH_MANIFEST.json",
+      "sha256": "db40f99890baf224b4c4ce2c960cddf7a440296584a3a6506a43080c4bd809db",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDER_WINDOW_TEST_RESULTS.json",
+      "sha256": "4fcf4080062f92c8354a55f7701f4ed526e3c6dd24ed9acf2027dc25e30bc239",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDING_TRIM_MANIFEST.json",
+      "sha256": "5006164e2e91cdb413e12dce1319eb6385eb644332eea919ca5c559ed067bc81",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDING_TRIM_NOTES.md",
+      "sha256": "eecc53ffe04fd8ba735a70d788ad951b3baf3ea2a23b3b23c286f88e00b5cb4a",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RECORDING_TRIM_TEST_RESULTS.json",
+      "sha256": "da5ca50f3415fc23651d5652373eb5149da37c7a0e36c1af4c42598ba9375740",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "REGISTRATION_STARTUP_FIX.md",
+      "sha256": "ceeabfa0718aa923ccbf090813f6adf208d00094dd5a06b98511129a44e8598b",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "REGISTRATION_TEST_RESULTS.json",
+      "sha256": "5c3493aee9bd7a11559259f09a99d6d81612120821dcf6a0e378c7c92370ce38",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RELEASE_NOTE_v1.4.0.md",
+      "sha256": "219aa6da806087f8ef663333bf4ed2adf420de96aec03f252d21a6876971c18f",
+      "text": true,
+      "action": "moved",
+      "replacement": "documentation/releases/RELEASE_NOTE_v1.4.0.md"
+    },
+    {
+      "path": "RELEASE_NOTE_v1.7.0.md",
+      "sha256": "71ed051e44acbb9b2492e25b1b9dd1259234c94d049ec9e2d80c442b045937c4",
+      "text": true,
+      "action": "moved",
+      "replacement": "documentation/releases/RELEASE_NOTE_v1.7.0.md"
+    },
+    {
+      "path": "RELEASE_NOTE_v1.7.1.md",
+      "sha256": "86eabfd4a947636cc25775479390f3b5810b59f2f7741b0cd24505c22f7e431e",
+      "text": true,
+      "action": "moved",
+      "replacement": "documentation/releases/RELEASE_NOTE_v1.7.1.md"
+    },
+    {
+      "path": "RELEASE_NOTE_v1.7.2.md",
+      "sha256": "147685d5b1d56aff50345303f29293e34b3fd6212a604f19f969336a78ab25a7",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "RELEASE_NOTE_v1.8.0.md",
+      "sha256": "747cec986df840a56b9b5fd1c62223cbbfbe7e11d8d849328a24355bd15d457e",
+      "text": true,
+      "action": "moved",
+      "replacement": "documentation/releases/RELEASE_NOTE_v1.8.0.md"
+    },
+    {
+      "path": "RELEASE_NOTE_v1.8.1.md",
+      "sha256": "16a472b3e7f92728fe40cf6aaf98ded01d7c76966b4f9796f11347b9e58ce404",
+      "text": true,
+      "action": "moved",
+      "replacement": "documentation/releases/RELEASE_NOTE_v1.8.1.md"
+    },
+    {
+      "path": "RELEASE_NOTE_v1.8.2.md",
+      "sha256": "6c6aae1af294c9be32eba1a0401648a800edccba6999a0d423d265bd246e6fee",
+      "text": true,
+      "action": "superseded",
+      "replacement": "RELEASE_NOTE_v1.9.0.md"
+    },
+    {
+      "path": "SCRIPTURE_DETECTION_FIX.md",
+      "sha256": "1e1a3cbcffc3658b7cbf1b383f1ca7a165490c9aafac16b95805756dce6a7378",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "TIMER_OVERTIME_TEST_RESULTS.json",
+      "sha256": "d8f00d761708ae57837fb3968581adcd8f6f23af50ef25e28fca7ff385e24fe1",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "TIMER_PROJECTION_VISIBILITY_FIX.md",
+      "sha256": "b0490dba7d4c07dcf47b0f298c5335bb1fac10867149eb0c52ad986a67fb10d8",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "TIMER_VISIBILITY_TEST_RESULTS.json",
+      "sha256": "b85342d6f3d95fba5c25343eb7d7f1c54718c25dee7060ddc83786c2c6ea24d7",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "TRANSCRIPTION_REGISTRATION_FIX.md",
+      "sha256": "c8cb6c0eac30644b054bdbd38fea2bdd75a44dc5713c895f8380bf6383d708b5",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "TRANSCRIPTION_REGISTRATION_TEST_RESULTS.json",
+      "sha256": "06f3ca183a2b5422b2253ffcb188ee70f5b884450d21f214e1ea3b0bc106d2e5",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.7.1_PATCH_MANIFEST.json",
+      "sha256": "8f67d9e31354446afd8345e4800273af42eb4c9d37674e0d955651dca7b6da60",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.7.1_TIMER_OVERTIME_FIX.md",
+      "sha256": "14480b9100f62b331a23886bcf0c548aabaf2e394a11aa318e343eae5132a11e",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.7.2_GROUPING_FIX.md",
+      "sha256": "6511e265feb22c788f1d1a5097f79f4661a5f7ec9a2b9c9ff9d8fb5152811255",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.7.2_GROUPING_TEST_RESULTS.json",
+      "sha256": "d9c2678f6b3566984c5d0428dbe8a1bba80d1c560378516c36eadf8e7d8a5ff8",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.7.2_INSTALL_AND_TEST_NOTES.md",
+      "sha256": "6511e265feb22c788f1d1a5097f79f4661a5f7ec9a2b9c9ff9d8fb5152811255",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.7.2_PATCH_MANIFEST.json",
+      "sha256": "5865df214bedd28f8d5b4421e070bc5c35271c145def7413703a177629d9d5be",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.7.2_TEST_RESULTS.json",
+      "sha256": "d9c2678f6b3566984c5d0428dbe8a1bba80d1c560378516c36eadf8e7d8a5ff8",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.8.1_MANUAL_MANIFEST.json",
+      "sha256": "6e4c89e558071c1169af94ad0be2558857c13a2a8f52be3628f4d08d53363bfb",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.8.1_MANUAL_VALIDATION.json",
+      "sha256": "84e81f6ff0c6a2abce82e6d2f4c967bc798e8f43acf064d1c67e8af87ccb15b7",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.8.1_PATCH_MANIFEST.json",
+      "sha256": "5620f898bbf709742bf03cb8359cd6968b8a7d4ad0ce805a669f6ea7cb9d028c",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.8.1_TEST_RESULTS.json",
+      "sha256": "1e936daeb19c5f19b4558d97ed16c28db622184825a6a69c1748b4390f2e2059",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V1.8.2_RELEASE_UPDATE_README.md",
+      "sha256": "c7dcf461f37394d11d69212bd4922f182f911bf515a63eeb4b4c3a0bbff94ce4",
+      "text": true,
+      "action": "superseded",
+      "replacement": "V1.9.0_RELEASE_UPDATE_README.md"
+    },
+    {
+      "path": "V8_AUDIO_ASSETS_PATH_NOTES.md",
+      "sha256": "4fd8115c06ad1bcf5f6fb0ec51a2abd1156d5cd9936ca1bdcd9980f80a379886",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V8_AUDIO_ASSETS_PATH_TEST_RESULTS.json",
+      "sha256": "ae85fe809577f6c53e56d5b7c65df1e593acf2c49029db27ed5fefb2fad4c44d",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V8_INSTALL_AND_TEST_NOTES.md",
+      "sha256": "d753a8af29fef03f8871891a99fd6e1f0a89ce144eae35d16ddce1afc3c08a7b",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V8_PATCH_MANIFEST.json",
+      "sha256": "a62f78da75b7ca1cb15fae65a4ae934f251a68eb74ea0119152df3229a4a7e4b",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "V8_TEST_RESULTS.json",
+      "sha256": "f5dbfb93a860548617125151a5f6abb4a1fd592be31175de04a55412d57c194f",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "VOICEOVER_SCRIPT_ONLY_MANIFEST.json",
+      "sha256": "213133537e948ea86031fb51766cdf22d45a08998dea145232fb5ea6fac42755",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "VOICEOVER_SCRIPT_ONLY_NOTES.md",
+      "sha256": "d36b985ea4f3a156d480a94bc9fa04a23bbd89322ab1558e19fdd0487d25f980",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "VOICEOVER_SCRIPT_ONLY_TEST_RESULTS.json",
+      "sha256": "f97e2963b71467b03340dfaf7002cdc2aae1e6bbb07b56f0333dc2f1bf4c1c19",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "adaptive_schema.sql",
+      "sha256": "ac482ee8d2a295a58e3b12675e83a7636676dfab2733670d1c771a514273e41b",
+      "text": true,
+      "action": "moved",
+      "replacement": "documentation/design/adaptive_schema.sql"
+    },
+    {
+      "path": "main.py",
+      "sha256": "9dd389cadb2eb8f6c58d003fca8cf53321906fc002b3e532b4d269b02a0ab470",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "proj.js",
+      "sha256": "b40559c700ddc47fa018720f913a34984c0a6b7c74423ed1e3a377a2a4376d0c",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "projection-extract.js",
+      "sha256": "b40559c700ddc47fa018720f913a34984c0a6b7c74423ed1e3a377a2a4376d0c",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "d06cf27dc9ca783212226ff5f616f1e3cf5928eb0f611f47520808d615c44f05",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "replit.md",
+      "sha256": "967b86eb6c09ce62ebf71fdfff75f7928aa20d0adf2fe5a0b0ba76cef169bea6",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "run_whisper_setup.ps1",
+      "sha256": "0583ddaa871e3fa0ec37a880d75e6c2d57d83bef697f8606097f62b53f50a647",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/apply-v1.8.1.cjs",
+      "sha256": "f9f838304f3e1444bb9e2462c437420a7f6e9e87e936d0ecb05d9834d0f1d146",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/fixtures/detection-order-v1.8.0.js.txt",
+      "sha256": "a0cf714a73e2477fafa879ac911fd643dcf1bbd41c6e1ac15cf4449efcdc5d88",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/install-audio-recorder.cjs",
+      "sha256": "4b7c18f1f0ce3846179e461cb29a6ea89f0b20223672a23e1f1721e763c7ae39",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/install-recording-trim.cjs",
+      "sha256": "e1440a0935cceb17cbabae0a89126f53a7173e9d21ce31b9049e5c0c11e4fc31",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/install-v8.cjs",
+      "sha256": "e8189b732329d5e2062c1c0f9d3737af53639bc1393fb112c8eea41e9abf9f74",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/run-v1.8.1-tests.cjs",
+      "sha256": "cbe6ea8459208639a6bf780c1fc5c02fc99fd2ce10d63c6e2c07cdbc587aa0da",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/test-v1.8.1-patch.cjs",
+      "sha256": "23399b59546253591d3aaf84248f8eb269cd345542acedf1caa91881f82b2ae8",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-audio-recorder.cjs",
+      "sha256": "a6db46630eb129d0349afa5c363f72b6a4b7380c5704f8fd6e9dcc5031f1b713",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-detection-patch.cjs",
+      "sha256": "7d7d4de56126d66fbb23992c69b8b0020f643ed500b709e41a359cf08e65e7f0",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-recorder-indicator.cjs",
+      "sha256": "dcffa799c8b82edc86cad28961bfa45fbc4061e73db676e8787a88dd52239c55",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-recorder-window.cjs",
+      "sha256": "76bc7385ed26c2d53b0b986b05d8800924035f3b37b561d426ac635e79999814",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-recording-trim.cjs",
+      "sha256": "d8046c9b0cc30a0dd1da5b3dc1708e76a9f64af7ec443a0159ff30e3d57ba2ca",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-registration-patch.cjs",
+      "sha256": "d9b1efa3e941ec279a9014b47b4459c888edca32278a4c609a64d3021867ffd8",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-v1.7.1-patch.cjs",
+      "sha256": "b3a9dcbc4ea0896c6861375848a165708700fc470c2ae6009c7fc3660ebecd08",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-v1.7.2-patch.cjs",
+      "sha256": "43ff731aa11eb9b8879f89d2310f4d87b323c790bc512b8cc81f4c90de3b10a3",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-v1.8.1-manual.cjs",
+      "sha256": "164cbea7777b0517c8faaeb9db6744c29cbb008f3a31114995187b3909c8cd4f",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-v1.8.1.cjs",
+      "sha256": "e2606a5ef1a773e997ad6e5328a999ab0e83f7874523dafbc4681ede8d0c1a61",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-v8.cjs",
+      "sha256": "5146d9a0e24bb8d3c26a6c935d9b01d0c9e664b2352b396bcae3f41f915fe492",
+      "text": true,
+      "action": "retired"
+    },
+    {
+      "path": "scripts/verify-voiceover-script-only.cjs",
+      "sha256": "242f48c7331c1d3f79224869e83da43391744c5c2132f491a8b01800391faf23",
+      "text": true,
+      "action": "retired"
+    }
+  ]
+}

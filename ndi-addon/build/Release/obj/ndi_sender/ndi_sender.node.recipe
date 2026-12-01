@@ -2,7 +2,7 @@
 <Project>
   <ProjectOutputs>
     <ProjectOutput>
-      <FullPath>C:\Coding\Java\AnchorCast\ndi-addon\build\Release\ndi_sender.node</FullPath>
+      <FullPath>C:\Coding\Java\Anchorcast\anchorcastapp\ndi-addon\build\Release\ndi_sender.node</FullPath>
     </ProjectOutput>
   </ProjectOutputs>
   <ContentFiles />

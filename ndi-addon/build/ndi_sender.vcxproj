@@ -11,7 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{8CA0592A-23BE-0293-3A5E-E4C27B8773C6}</ProjectGuid>
+    <ProjectGuid>{BC5FF64B-C1ED-0573-F871-D4D3FEA8E634}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>ndi_sender</RootNamespace>
     <IgnoreWarnCompileDuplicatedFilename>true</IgnoreWarnCompileDuplicatedFilename>
@@ -48,7 +48,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\include\node;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\src;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\config;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\openssl\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\uv\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\zlib;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\v8\include;C:\Coding\Java\AnchorCast\ndi-addon\node_modules\node-addon-api;C:\Program Files\NDI\NDI 6 SDK\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\include\node;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\src;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\config;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\openssl\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\uv\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\zlib;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\v8\include;C:\Coding\Java\Anchorcast\anchorcastapp\ndi-addon\node_modules\node-addon-api;C:\Program Files\NDI\NDI 6 SDK\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/Zc:__cplusplus -std:c++17 /std:c++17 %(AdditionalOptions)</AdditionalOptions>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <BufferSecurityCheck>true</BufferSecurityCheck>
@@ -84,13 +84,13 @@
       <TargetMachine>MachineX64</TargetMachine>
     </Link>
     <ResourceCompile>
-      <AdditionalIncludeDirectories>C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\include\node;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\src;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\config;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\openssl\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\uv\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\zlib;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\v8\include;C:\Coding\Java\AnchorCast\ndi-addon\node_modules\node-addon-api;C:\Program Files\NDI\NDI 6 SDK\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\include\node;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\src;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\config;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\openssl\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\uv\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\zlib;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\v8\include;C:\Coding\Java\Anchorcast\anchorcastapp\ndi-addon\node_modules\node-addon-api;C:\Program Files\NDI\NDI 6 SDK\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NODE_GYP_MODULE_NAME=ndi_sender;USING_UV_SHARED=1;USING_V8_SHARED=1;V8_DEPRECATION_WARNINGS=1;_GLIBCXX_USE_CXX11_ABI=1;ELECTRON_ENSURE_CONFIG_GYPI;USING_ELECTRON_CONFIG_GYPI;V8_COMPRESS_POINTERS;V8_COMPRESS_POINTERS_IN_ISOLATE_CAGE;V8_31BIT_SMIS_ON_64BIT_ARCH;V8_ENABLE_SANDBOX;WIN32;_CRT_SECURE_NO_DEPRECATE;_CRT_NONSTDC_NO_DEPRECATE;_HAS_EXCEPTIONS=0;OPENSSL_NO_PINSHARED;OPENSSL_THREADS;OPENSSL_NO_ASM;NAPI_CPP_EXCEPTIONS;BUILDING_NODE_EXTENSION;HOST_BINARY=&quot;node.exe&quot;;DEBUG;_DEBUG;%(PreprocessorDefinitions);%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\include\node;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\src;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\config;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\openssl\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\uv\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\zlib;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\v8\include;C:\Coding\Java\AnchorCast\ndi-addon\node_modules\node-addon-api;C:\Program Files\NDI\NDI 6 SDK\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\include\node;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\src;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\config;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\openssl\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\uv\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\zlib;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\v8\include;C:\Coding\Java\Anchorcast\anchorcastapp\ndi-addon\node_modules\node-addon-api;C:\Program Files\NDI\NDI 6 SDK\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/Zc:__cplusplus -std:c++17 /std:c++17 %(AdditionalOptions)</AdditionalOptions>
       <BufferSecurityCheck>true</BufferSecurityCheck>
       <DebugInformationFormat>OldStyle</DebugInformationFormat>
@@ -129,7 +129,7 @@
       <TargetMachine>MachineX64</TargetMachine>
     </Link>
     <ResourceCompile>
-      <AdditionalIncludeDirectories>C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\include\node;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\src;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\config;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\openssl\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\uv\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\zlib;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\v8\include;C:\Coding\Java\AnchorCast\ndi-addon\node_modules\node-addon-api;C:\Program Files\NDI\NDI 6 SDK\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\include\node;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\src;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\config;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\openssl\openssl\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\uv\include;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\zlib;C:\Users\gbkeku\AppData\Local\node-gyp\Cache\31.0.0\deps\v8\include;C:\Coding\Java\Anchorcast\anchorcastapp\ndi-addon\node_modules\node-addon-api;C:\Program Files\NDI\NDI 6 SDK\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NODE_GYP_MODULE_NAME=ndi_sender;USING_UV_SHARED=1;USING_V8_SHARED=1;V8_DEPRECATION_WARNINGS=1;_GLIBCXX_USE_CXX11_ABI=1;ELECTRON_ENSURE_CONFIG_GYPI;USING_ELECTRON_CONFIG_GYPI;V8_COMPRESS_POINTERS;V8_COMPRESS_POINTERS_IN_ISOLATE_CAGE;V8_31BIT_SMIS_ON_64BIT_ARCH;V8_ENABLE_SANDBOX;WIN32;_CRT_SECURE_NO_DEPRECATE;_CRT_NONSTDC_NO_DEPRECATE;_HAS_EXCEPTIONS=0;OPENSSL_NO_PINSHARED;OPENSSL_THREADS;OPENSSL_NO_ASM;NAPI_CPP_EXCEPTIONS;BUILDING_NODE_EXTENSION;HOST_BINARY=&quot;node.exe&quot;;%(PreprocessorDefinitions);%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
   </ItemDefinitionGroup>
