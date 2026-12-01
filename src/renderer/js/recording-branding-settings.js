@@ -7,7 +7,7 @@
   const keys = ['introText', 'outroText', 'phone', 'email', 'platform', 'handle', 'voice', 'speed', 'instructions', 'music', 'musicVolume', 'leadSeconds', 'tailSeconds', 'gapSeconds'];
   const numeric = new Set(['speed', 'musicVolume', 'leadSeconds', 'tailSeconds', 'gapSeconds']);
   function message(text, error = false) { if (!el('rbStatus')) return; el('rbStatus').textContent = text; el('rbStatus').classList.toggle('rb-error', error); }
-  async function call(method, value) { if (!api()?.[method]) throw Error('Recording settings bridge is not installed. Apply the complete v8.0.0 update and restart AnchorCast.'); const r = await api()[method](value); if (!r?.success) throw Error(r?.error || 'Recording settings operation failed.'); return r; }
+  async function call(method, value) { if (!api()?.[method]) throw Error('Recording settings bridge is not installed. Apply the complete AnchorCast source update and restart AnchorCast.'); const r = await api()[method](value); if (!r?.success) throw Error(r?.error || 'Recording settings operation failed.'); return r; }
   function selectTab() {
     requested = true;
     if (!mounted || typeof setSection !== 'function') return;

@@ -12,6 +12,7 @@ const { RecordingPreview } = require('./recording-preview');
 const ASSET = /^(?:voice|mix|music)-[a-f0-9]{32}\.(?:wav|mp3)$/;
 const EXPORT = /^Message-\d{8}-\d{6}-[a-f0-9]{32}\.mp3$/;
 const MAX_FILE = 30 * 1024 * 1024;
+const PCM_BYTES_PER_SECOND = 44100 * 2; // Mono signed 16-bit samples, matching trim/export.
 const clone = x => JSON.parse(JSON.stringify(x));
 function aborted(signal) { if (signal?.aborted) throw Error('Operation cancelled. The original recording is unchanged.'); }
 async function regular(file, maxSize = Infinity) {
@@ -73,21 +74,31 @@ function requestSpeech({ key, payload, signal, request = https.request, timeoutM
     } catch (error) { done(error); }
   });
 }
-function runEncoder(executable, args, { signal, progress, timeoutMs = 120000, spawnProcess = spawn } = {}) {
+function runEncoder(executable, args, { signal, progress, onStdout, timeoutMs = 120000, spawnProcess = spawn } = {}) {
   return new Promise((resolve, reject) => {
     let child, timer, error = '', pending = '', reason = null, settled = false;
     const finish = e => { if (settled) return; settled = true; clearTimeout(timer); signal?.removeEventListener('abort', cancel); e ? reject(e) : resolve(); };
-    const kill = message => { reason ||= Error(message); try { child?.kill('SIGKILL'); } catch (_) {} };
+    const kill = message => { reason ||= message instanceof Error ? message : Error(message); try { child?.kill('SIGKILL'); } catch (_) {} };
     const cancel = () => kill('Operation cancelled. The original recording is unchanged.');
     try {
       aborted(signal);
-      child = spawnProcess(executable, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', ...args], { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      if (onStdout != null && typeof onStdout !== 'function') throw Error('Invalid audio output consumer.');
+      // Raw PCM and text progress must never share stdout. Duration scans count
+      // binary chunks directly; ordinary file exports retain FFmpeg progress.
+      const rawOutput = typeof onStdout === 'function';
+      child = spawnProcess(executable, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-nostats', ...(rawOutput ? [] : ['-progress', 'pipe:1']), ...args], { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
       child.once('error', e => finish(Error('Audio encoder could not start: ' + (e.code || 'unknown error'))));
       child.stderr.on('data', c => { error = (error + c.toString()).slice(-1600); });
+      child.stderr.once('error', () => kill('Could not read audio encoder diagnostics.'));
+      child.stdout.once('error', () => kill('Could not read decoded audio output.'));
       child.stdout.on('data', c => {
-        pending = (pending + c.toString()).slice(-10000);
-        const lines = pending.split(/\r?\n/); pending = lines.pop();
-        for (const line of lines) if (line.startsWith('out_time_us=')) { const n = Number(line.slice(12)) / 1000000; if (Number.isFinite(n)) progress?.(Math.max(0, n)); }
+        if (settled || reason) return;
+        try {
+          if (rawOutput) { onStdout(c); return; }
+          pending = (pending + c.toString()).slice(-10000);
+          const lines = pending.split(/\r?\n/); pending = lines.pop();
+          for (const line of lines) if (line.startsWith('out_time_us=')) { const n = Number(line.slice(12)) / 1000000; if (Number.isFinite(n)) progress?.(Math.max(0, n)); }
+        } catch (e) { kill(e); }
       });
       child.once('close', code => finish(reason || (code === 0 ? null : Error('Audio processing failed. Check the source audio and available disk space.' + (error.includes('No space left') ? ' The disk is full.' : '')))));
       signal?.addEventListener('abort', cancel, { once: true });
@@ -294,17 +305,25 @@ class BrandingService extends EventEmitter {
   async recordingDuration(raw, stat, signal, progress = () => {}) {
     const identity = fileIdentity(stat), cached = this.durationCache.get(raw);
     if (cached?.identity === identity) return cached.seconds;
-    let seconds = 0;
+    let decodedBytes = 0, lastProgressAt = 0;
     progress('Reading recording duration');
-    // Decode to a null sink. This gives a reliable duration even for the original
-    // pipe-written MP3, which may have no Xing seek/duration header. No PCM buffer
-    // is retained. Reuse the result only while the immutable source still matches.
+    // FFmpeg progress timestamps are not exact decoded lengths on every build.
+    // Count explicit PCM samples, including for pipe-written MP3s without a Xing
+    // header. Chunks are discarded immediately, so long recordings stay bounded.
     await this.run(this.encoder(), ['-protocol_whitelist', 'file,pipe', '-f', 'mp3', '-i', raw,
-      '-map', '0:a:0', '-vn', '-sn', '-dn', '-ar', '44100', '-ac', '1', '-f', 'null', '-'],
-      { signal, timeoutMs: 3600000, progress: n => { seconds = Math.max(seconds, n); progress('Reading recording duration', n); } });
+      '-map', '0:a:0', '-vn', '-sn', '-dn', '-ar', '44100', '-ac', '1', '-c:a', 'pcm_s16le', '-f', 's16le', 'pipe:1'],
+      { signal, timeoutMs: 3600000, onStdout: chunk => {
+        decodedBytes += chunk.length;
+        if (!Number.isSafeInteger(decodedBytes)) throw Error('Decoded recording duration is too large.');
+        const now = Date.now();
+        if (now - lastProgressAt >= 250) { progress('Reading recording duration', decodedBytes / PCM_BYTES_PER_SECOND); lastProgressAt = now; }
+      } });
     aborted(signal);
-    if (!Number.isFinite(seconds) || seconds <= 0) throw Error('Could not read a usable recording duration.');
+    // A chunk can end halfway through a sample; only the complete stream must align.
+    if (!Number.isSafeInteger(decodedBytes) || decodedBytes <= 0 || decodedBytes % 2) throw Error('Could not read a usable recording duration from complete audio samples.');
+    const seconds = decodedBytes / PCM_BYTES_PER_SECOND;
     if (fileIdentity(await regular(raw)) !== identity) throw Error('The original recording changed while its duration was being read. Open it again.');
+    aborted(signal); progress('Reading recording duration', seconds);
     if (this.durationCache.size >= 20) this.durationCache.delete(this.durationCache.keys().next().value);
     this.durationCache.set(raw, { identity, seconds }); return seconds;
   }

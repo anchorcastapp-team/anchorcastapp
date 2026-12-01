@@ -978,105 +978,25 @@ function bindEvents() {
 }
 
 // ─── Whisper Setup Banner ────────────────────────────────────────────────────
+let _whisperSetupPanel = null;
+let _whisperSetupBannerModel = 'small.en';
 function _showWhisperSetupBanner(data) {
-  // Don't show duplicate banners
-  if (document.getElementById('whisperSetupNotice')) return;
-
-  const reason = data?.reason || 'no_python';
-  const hasBat = data?.setupBatExists !== false;
-
-  // Build human-readable title + detail based on exact failure reason
-  let icon  = '🎙️';
-  let title = 'Local Transcription not installed';
-  let detail = 'Configure a transcription key in Settings (Deepgram or OpenAI), or install Local Whisper — free, offline, no API key needed.';
-  let btnLabel = 'Set Up Now';
-
-  if (reason === 'no_python') {
-    icon     = '🎙️';
-    title    = 'Local Whisper not installed';
-    detail   = 'Python and the Whisper AI engine are not installed. Click Set Up Now for a one-time setup — installs portable Python 3.12 + Whisper automatically (~200 MB). No system changes are made.';
-    btnLabel = 'Set Up Now';
-  } else if (reason === 'no_faster_whisper') {
-    icon     = '⚠️';
-    title    = 'Whisper engine missing';
-    detail   = 'Python is installed but the faster-whisper package is missing. Click Set Up Now to complete the installation.';
-    btnLabel = 'Set Up Now';
-  } else if (reason.startsWith('wrong_version:')) {
-    const ver = reason.split(':')[1] || 'unknown';
-    icon     = '⚠️';
-    title    = `Python ${ver} is not supported`;
-    detail   = `Local Transcription requires Python 3.8 or newer. Your system has Python ${ver}. Click Set Up Now to install portable Python 3.12 automatically.`;
-    btnLabel = 'Set Up Now';
-  } else if (reason === 'model_not_found') {
-    icon     = '📥';
-    title    = 'Whisper model not downloaded';
-    detail   = 'Python and faster-whisper are ready, but the speech model file is missing. Click Download Model to get it (~244 MB).';
-    btnLabel = 'Download Model';
-  } else if (reason === 'missing_vcredist') {
-    icon   = '⚠️';
-    title  = 'Visual C++ Runtime missing';
-    detail = 'The AI transcription engine requires the Microsoft Visual C++ 2015-2022 Redistributable. ' +
-             'Please reinstall AnchorCast — it will install VC++ automatically. ' +
-             'Or download it manually from: aka.ms/vs/17/release/vc_redist.x64.exe';
-    btnLabel = 'Download VC++';
-  } else if (reason === 'no_source_available') {
-    icon   = '⚠️';
-    title  = 'No transcription source configured';
-    detail = 'Configure a transcription key in Settings (Deepgram or OpenAI), or set up Local Whisper below — free, works offline, no API key needed.';
+  if (!window.WhisperSetupUI || !window.electronAPI) return;
+  _whisperSetupBannerModel = data?.model || data?.modelId || _whisperSetupBannerModel;
+  if (_whisperSetupPanel && !_whisperSetupPanel.disposed) {
+    _whisperSetupPanel.update(data);
+    return;
   }
-
-  const n = document.createElement('div');
-  n.id = 'whisperSetupNotice';
-  n.style.cssText = [
-    'position:fixed', 'bottom:52px', 'left:50%', 'transform:translateX(-50%)',
-    'z-index:8000', 'background:#1e293b', 'border:1px solid #f59e0b',
-    'border-radius:10px', 'padding:14px 18px', 'display:flex',
-    'align-items:center', 'gap:14px', 'box-shadow:0 8px 32px rgba(0,0,0,.6)',
-    'max-width:520px', 'width:calc(100vw - 40px)',
-    'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
-  ].join(';');
-
-  n.innerHTML = `
-    <span style="font-size:22px;flex-shrink:0">${icon}</span>
-    <div style="flex:1;min-width:0">
-      <div style="font-size:13px;font-weight:700;color:#f59e0b;margin-bottom:3px">${title}</div>
-      <div style="font-size:12px;color:#94a3b8;line-height:1.4">${detail}</div>
-    </div>
-    ${hasBat ? `<button id="whisperSetupBtn" style="
-      background:#f59e0b;color:#000;border:none;border-radius:7px;
-      padding:8px 15px;font-size:12px;font-weight:700;cursor:pointer;
-      white-space:nowrap;flex-shrink:0">${btnLabel}</button>` : ''}
-    <button id="whisperSetupDismiss" style="
-      background:transparent;border:none;color:#475569;
-      cursor:pointer;font-size:20px;padding:0 2px;flex-shrink:0;line-height:1">✕</button>
-  `;
-  document.body.appendChild(n);
-
-  if (hasBat) {
-    document.getElementById('whisperSetupBtn').onclick = async () => {
-      // Special case: VC++ missing — open download page
-      if (reason === 'missing_vcredist') {
-        window.electronAPI?.openExternal?.('https://aka.ms/vs/17/release/vc_redist.x64.exe');
-        return;
-      }
-      const btn = document.getElementById('whisperSetupBtn');
-      btn.textContent = 'Setting up…';
-      btn.disabled = true;
-      // Update banner to show progress state
-      n.querySelector('div[style*="flex:1"]').innerHTML = `
-        <div style="font-size:13px;font-weight:700;color:#f59e0b;margin-bottom:3px">Setting up Whisper AI…</div>
-        <div style="font-size:12px;color:#94a3b8;line-height:1.4">A console window is running the setup. This may take 2-5 minutes.</div>
-      `;
-      const r = await window.electronAPI?.runWhisperSetup?.();
-      if (!r?.ok) {
-        toast('⚠️ Could not start setup: ' + (r?.error || 'unknown error'));
-        btn.textContent = btnLabel;
-        btn.disabled = false;
-      }
-      // Result comes via whisper-setup-result event (see setupElectronEvents)
-    };
-  }
-  document.getElementById('whisperSetupDismiss').onclick = () => n.remove();
+  document.getElementById('whisperSetupNotice')?.remove();
+  const host = document.createElement('div');
+  host.id = 'whisperSetupNotice';
+  host.style.cssText = 'position:fixed;bottom:52px;left:50%;transform:translateX(-50%);z-index:8000;max-width:540px;width:calc(100vw - 32px);max-height:60vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.6);border-radius:10px;';
+  document.body.appendChild(host);
+  _whisperSetupPanel = window.WhisperSetupUI.mount({
+    host, api: window.electronAPI, initial: data, dismiss: true,
+    model: () => _whisperSetupBannerModel,
+    onSuccess: result => { toast(result.ready === true ? 'Local Whisper is ready.' : 'Whisper model installed.'); },
+  });
 }
 
 function setupElectronEvents() {
@@ -1350,7 +1270,6 @@ function setupElectronEvents() {
     }, 6000);
   });
 
-  // Result from setup_whisper.bat — fires when main process detects flag file
   // Close safeguard — fires when user closes app with an unsaved/unprocessed transcript
   window.electronAPI.on('confirm-quit-with-transcript', () => {
     const lines = State.transcriptLines?.length || 0;
@@ -1416,40 +1335,6 @@ function setupElectronEvents() {
     };
   });
 
-  window.electronAPI.on('whisper-setup-result', (data) => {
-    // Remove any existing setup banner
-    const existing = document.getElementById('whisperSetupNotice');
-    if (existing) existing.remove();
-
-    if (data?.needsWindowsRestart) {
-      // VC++ just installed — need Windows restart
-      const n = document.createElement('div');
-      n.style.cssText = [
-        'position:fixed','bottom:52px','left:50%','transform:translateX(-50%)',
-        'z-index:8000','background:#1e293b','border:1px solid #ef4444',
-        'border-radius:10px','padding:16px 20px','display:flex',
-        'align-items:center','gap:14px','box-shadow:0 8px 32px rgba(0,0,0,.6)',
-        'max-width:520px','width:calc(100vw - 40px)',
-        'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
-      ].join(';');
-      n.innerHTML = `
-        <span style="font-size:22px;flex-shrink:0">🔄</span>
-        <div style="flex:1">
-          <div style="font-size:13px;font-weight:700;color:#ef4444;margin-bottom:3px">Windows restart required</div>
-          <div style="font-size:12px;color:#94a3b8;line-height:1.4">
-            Visual C++ was installed. Restart Windows, then reopen AnchorCast — setup will complete automatically.
-          </div>
-        </div>
-        <button onclick="this.parentElement.remove()" style="
-          background:transparent;border:none;color:#475569;
-          cursor:pointer;font-size:20px;padding:0 2px;flex-shrink:0">✕</button>
-      `;
-      document.body.appendChild(n);
-    } else if (data?.success) {
-      // Success — app is about to restart, show brief confirmation
-      toast('✅ ' + (data.message || 'Whisper ready! Restarting…'));
-    }
-  });
   window.electronAPI.whisperStatus?.().then(s => {
     State.whisperLocalReady = !!s?.ready;
     State.whisperSource = 'local';
@@ -10715,7 +10600,7 @@ function showAboutModal() {
     <div style="background:#1a1a2e;border:1px solid #333;border-radius:14px;padding:36px 40px;max-width:440px;width:90%;color:#e0e0e0;font-family:inherit;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.6);position:relative;">
       <div style="font-size:14px;letter-spacing:2px;text-transform:uppercase;color:#888;margin-bottom:6px;">&#10022;</div>
       <h2 style="margin:0 0 4px;font-size:24px;color:#fff;font-weight:700;">AnchorCast</h2>
-      <div style="font-size:13px;color:#888;margin-bottom:18px;">v1.8.2</div>
+      <div style="font-size:13px;color:#888;margin-bottom:18px;">v1.9.0</div>
       <p style="font-size:14px;line-height:1.7;color:#bbb;margin:0 0 18px;">
         AI-powered worship presentation, live sermon transcription &amp; Bible verse display for churches.
       </p>

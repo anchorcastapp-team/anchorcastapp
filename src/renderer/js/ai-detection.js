@@ -1,5 +1,6 @@
 // AnchorCast — streaming Scripture detection, source-attributed and translation-aware.
 // detection-grouping-v1 (1.7.2): evidence, occurrence identity and presentation are independent.
+// pending-reference-lifecycle-v1.8.2: waiting expires without requiring another spoken line.
 window.AIDetection = (() => {
   'use strict';
   let apiKey = '', onDetection = null, aiEnabled = true, getTranslation = () => 'KJV', getSettings = () => ({}), onStatus = null;
@@ -13,6 +14,7 @@ window.AIDetection = (() => {
   const eventKeys = new Set(), ingestedLines = new Set(), recentContent = new Map();
   const diagnostics = [], counters = Object.create(null);
   const CONTEXT_TTL = 480000, BOUNDARY_TTL = 30000, CONTINUATION_TTL = 15000;
+  const REFERENCE_IDLE_TTL = 15000, REFERENCE_MAX_TTL = 30000, ORPHAN_WAIT_TTL = 45000;
   const WINDOW_SIZE = 8, CONTENT_INTERVAL = 2000;
   function recordDecision(code, data = {}) {
     counters[code] = (counters[code] || 0) + 1;
@@ -28,10 +30,12 @@ window.AIDetection = (() => {
     if (diagnostics.length > 5000) diagnostics.shift();
   }
   function getDiagnostics() {
-    return { revision:'detection-grouping-v1', appVersion:'1.8.1',
+    return { revision:'pending-reference-lifecycle-v1.8.2', appVersion:'1.9.0',
       confidenceThreshold:window.DetectionPolicy?.threshold(getSettings()) ?? .75,
       displayMode:getSettings().displayMode || 'manual',
       passageContext:{active:lastBookChapter,primary:primaryPassage,quotation:quoteContext,pendingOrphan:pendingOrphan?.ev || null}, generatedAt:new Date().toISOString(),
+      pendingReferences:{incomplete:[...referenceJobs.values()].filter(j=>!j.dets.length).length,
+        settling:[...referenceJobs.values()].filter(j=>j.dets.length).length,ambiguous:!!pendingOrphan},
       bible:window.BibleDB?.getDbStatus?.(translation()) || null,
       counters:{...counters}, events:diagnostics.map(x=>({...x})) };
   }
@@ -348,16 +352,58 @@ window.AIDetection = (() => {
   }
   function referenceStatus(){
     if(pendingOrphan)status('Waiting for passage confirmation — specify the book/chapter or continue the quotation.');
-    else if(referenceJobs.size)status('Confirming Scripture reference…');else status('');
+    else{
+      const unfinished=[...referenceJobs.values()].find(j=>!j.dets.length);
+      if(unfinished)status(unfinished.message);
+      else if(referenceJobs.size)status('Confirming Scripture reference…');else status('');
+    }
+  }
+  function closeReferenceWait(anchor,job,reason='reference-expired'){
+    referenceJobs.delete(anchor);
+    const rec=referenceRecords.get(anchor);if(rec)rec.waitClosed=true;
+    recordDecision(reason,{...job.source,detail:'Unfinished reference discarded; no verse guessed.'});
+  }
+  function expireReferenceWaits(force=false){
+    const now=Date.now();
+    for(const [anchor,job]of referenceJobs)if(!job.dets.length&&(force||job.epoch!==generation||now>=job.expiresAt))
+      closeReferenceWait(anchor,job,force?'reference-cancelled':'reference-expired');
+    if(pendingOrphan&&(force||pendingOrphan.epoch!==generation||now>=pendingOrphan.expiresAt)){
+      const {source}=pendingOrphan,rec=referenceRecords.get(source.sourceStart);if(rec)rec.waitClosed=true;
+      recordDecision('context-unresolved',{...source,detail:'No unambiguous book/chapter evidence; no verse guessed.'});
+      pendingOrphan=null;
+    }
+  }
+  function queueReferenceWait(source,message){
+    const anchor=source.sourceStart,rec=referenceRecords.get(anchor);
+    // An expired/dismissed rolling-window fragment must not reopen the same wait.
+    // A new spoken citation has a new absolute anchor and remains eligible.
+    if(rec?.waitClosed)return;
+    const now=Date.now(),old=referenceJobs.get(anchor);
+    const startedAt=old?.startedAt??now;
+    const progressed=!old||source.sourceEnd>old.source.sourceEnd||source.sourceText!==old.source.sourceText;
+    const progressAt=progressed?now:(old.progressAt??now);
+    referenceJobs.set(anchor,{dets:[],source,epoch:generation,startedAt,progressAt,
+      expiresAt:Math.min(startedAt+REFERENCE_MAX_TTL,progressAt+REFERENCE_IDLE_TTL),message});
+  }
+  function replaceOlderWaits(anchor){
+    for(const [key,job]of referenceJobs)if(key<anchor&&!job.dets.length)
+      closeReferenceWait(key,job,'reference-replaced');
+    if(pendingOrphan&&pendingOrphan.source.sourceStart<anchor){
+      const {source}=pendingOrphan,rec=referenceRecords.get(source.sourceStart);if(rec)rec.waitClosed=true;
+      recordDecision('context-replaced',{...source,detail:'A newer explicit citation replaced the unresolved verse.'});
+      pendingOrphan=null;
+    }
   }
   function armReferenceTimer(){
     clearTimeout(referenceTimer);referenceTimer=null;
-    const ready=[...referenceJobs.values()].filter(j=>j.dets.length);
-    if(!ready.length)return;
-    referenceTimer=setTimeout(commitReferences,Math.max(0,Math.min(...ready.map(j=>j.due))-Date.now()));
+    const deadlines=[...referenceJobs.values()].map(j=>j.dets.length?j.due:j.expiresAt);
+    if(pendingOrphan)deadlines.push(pendingOrphan.expiresAt);
+    if(!deadlines.length)return;
+    referenceTimer=setTimeout(commitReferences,Math.max(0,Math.min(...deadlines)-Date.now()));
   }
   function commitReferences(force=false){
     referenceTimer=null;
+    expireReferenceWaits(force);
     for(const [anchor,job]of referenceJobs){
       if(!job.dets.length || (!force && job.due>Date.now()))continue;
       referenceJobs.delete(anchor);if(job.epoch!==generation)continue;
@@ -392,9 +438,9 @@ window.AIDetection = (() => {
     referenceStatus();armReferenceTimer();
   }
   function resolvePendingOrphan(snapshot=makeSnapshot()){
+    expireReferenceWaits();
     if(!pendingOrphan||!snapshot)return;
     const {ev,source,choices,epoch}=pendingOrphan;
-    if(epoch!==generation||Date.now()-source.sourceTime>45000){recordDecision('context-unresolved',{...source,detail:'No unambiguous book/chapter evidence; no verse guessed'});pendingOrphan=null;referenceStatus();return;}
     const text=snapshot.lines.filter(l=>l.seq>=source.firstSeq).map(l=>l.text).join(' ');
     const supported=choices.filter(c=>ev.verses.some(v=>{
       const detail=verseDetails(c.book,c.chapter,v);return detail&&window.DetectionPolicy.quoteSupport(text,detail.text,window.BibleDB).supported;
@@ -407,6 +453,7 @@ window.AIDetection = (() => {
   }
   function processReferences(snapshot){
     const current=snapshot.lines.at(-1),fresh=current.start,now=Date.now();
+    expireReferenceWaits();
     if(/\b(?:back to (?:our|the|that)|let'?s (?:continue|go forward)|return to|in (?:that|this) scripture again)\b/i.test(current.text))returnIntentAt=now;
     const explicit=grammar()?.scan(snapshot.text)||[];
     const orphans=window.ScriptureReferences.orphanVerses(snapshot.text).filter(o=>!/\b(?:next|following|previous)\s+$/i.test(snapshot.text.slice(0,o.start))).filter(o=>!explicit.some(e=>o.start>=e.start&&o.end<=e.end));
@@ -415,16 +462,18 @@ window.AIDetection = (() => {
       const source=evidence(snapshot,ev.start,ev.end),anchor=source.sourceStart;
       if(!referenceRecords.has(anchor)){referenceRecords.set(anchor,{before:lastBookChapter?{...lastBookChapter}:null,emitted:[]});if(referenceRecords.size>500)referenceRecords.delete(referenceRecords.keys().next().value);}
       const rec=referenceRecords.get(anchor);
+      if(rec.waitClosed)continue;
       if(ev.kind==='explicit'){
         const begin=snapshot.lines.find(l=>l.end>ev.start);
         if(begin&&begin.id!==current.id&&current.time-begin.time>CONTINUATION_TTL){recordDecision('stale-reference-boundary',source);continue;}
+        replaceOlderWaits(anchor);
         if(ev.incomplete){
           // Valid chapter context is retained for an unfinished verse number,
           // but it is never published as a verse candidate.
           if(ev.chapter&&valid(ev.book,ev.chapter))rememberPassage(ev.book,ev.chapter,source);
           else{lastBookChapter=null;lastExplicitVerse=null;}
-          referenceJobs.set(anchor,{dets:[],source,epoch:generation,due:Infinity});
-          status('Waiting for the complete Scripture reference…');recordDecision('reference-pending',{...source,detail:ev.pendingReason||'incomplete'});continue;
+          queueReferenceWait(source,'Waiting for the complete Scripture reference…');
+          recordDecision('reference-pending',{...source,detail:ev.pendingReason||'incomplete'});continue;
         }
         let book=ev.book,chapter=ev.chapter;
         if(ev.restoreContext){
@@ -440,7 +489,7 @@ window.AIDetection = (() => {
         if(ev.chapterOnly){referenceJobs.delete(anchor);lastExplicitVerse=null;recordDecision('chapter-context',{ref:passageKey(book,chapter),...source});referenceStatus();continue;}
         queueReference(ev,source,book,chapter);
       }else{
-        if(ev.incomplete){status('Waiting for the verse number…');continue;}
+        if(ev.incomplete){queueReferenceWait(source,'Waiting for the verse number…');continue;}
         const active=lastBookChapter;
         if(!active||now-active.timestamp>CONTEXT_TTL){recordDecision('missing-reference-context',source);continue;}
         const choices=[...passages.values()].filter(c=>now-c.timestamp<CONTEXT_TTL||c.book===primaryPassage?.book&&c.chapter===primaryPassage?.chapter);
@@ -451,7 +500,8 @@ window.AIDetection = (() => {
         if(choices.length<=1 || resumedPrimary || (immediate && returnIntentAt<active.timestamp) || (quoteCurrent && returnIntentAt<quoteContext.timestamp)){
           queueReference(ev,source,active.book,active.chapter,.93);
         }else{
-          pendingOrphan={ev,source,choices,epoch:generation};referenceJobs.delete(anchor);referenceStatus();
+          const expiresAt=pendingOrphan?.source.sourceStart===anchor?pendingOrphan.expiresAt:now+ORPHAN_WAIT_TTL;
+          pendingOrphan={ev,source,choices,epoch:generation,expiresAt};referenceJobs.delete(anchor);referenceStatus();
           recordDecision('context-ambiguous',{...source,detail:choices.map(c=>passageKey(c.book,c.chapter)).join(' / ')});
           resolvePendingOrphan(snapshot);
         }
@@ -467,7 +517,7 @@ window.AIDetection = (() => {
       if(next||previous){const {book,chapter}=lastExplicitVerse,verse=lastExplicitVerse.verse+(next?1:-1);queueReference({verses:[verse]},evidence(snapshot,current.start),book,chapter,.93);}
     }
     resolvePendingOrphan(snapshot);
-    for(const [key,j]of referenceJobs)if(now-j.source.sourceTime>30000){referenceJobs.delete(key);recordDecision('reference-expired',j.source);}
+    referenceStatus();armReferenceTimer();
   }
   function runLocal(snapshot) {
     if (!snapshot || snapshot.epoch!==generation) return;
@@ -549,6 +599,8 @@ window.AIDetection = (() => {
   // Dismissing the UI panel cancels pending asynchronous work, NOT passage context.
   function clearPending() {
     generation++;clearTimeout(contentTimer);contentTimer=null;pendingSnapshot=null;
+    for(const [anchor]of referenceJobs){const rec=referenceRecords.get(anchor);if(rec)rec.waitClosed=true;}
+    if(pendingOrphan){const rec=referenceRecords.get(pendingOrphan.source.sourceStart);if(rec)rec.waitClosed=true;}
     clearTimeout(referenceTimer);referenceTimer=null;referenceJobs.clear();pendingOrphan=null;status('');
     aiController?.abort();aiFlight=null;aiController=null;
     recordDecision('panel-cleared',{detail:'Recorded detection history and explicit passage context retained.'});

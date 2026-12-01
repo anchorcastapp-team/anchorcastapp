@@ -54,7 +54,7 @@ exports.default = async function notarizeMac(context) {
     console.log('[notarize] ✓ Notarization complete');
   } catch (err) {
     console.error('[notarize] ✗ Notarization failed:', err.message);
-    // Don't throw — allow build to complete even if notarization fails
-    // The app will still work locally; GitHub downloads may show Gatekeeper warning
+    // A requested submission must not be reported as a successful release build.
+    throw err;
   }
 };

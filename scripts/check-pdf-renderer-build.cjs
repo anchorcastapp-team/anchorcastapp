@@ -22,5 +22,9 @@ module.exports=async function beforePack(context){
     throw Error('Build files must include assets/pdfjs/**/* (assets/**/* also includes it).');
   if(patterns.some(p=>/^!assets(?:\/pdfjs)?\/(?:\*\*|\*\*\/\*)$/.test(p)))throw Error('Build configuration excludes the PDF renderer assets.');
  }
+ // The same Full/Light/Update hooks must also stop an installer that would
+ // knowingly ship the unconfigured registration template. Source-only tests
+ // remain available through verify-registration-service.cjs --source-only.
+ require('./verify-registration-service.cjs').assertRegistrationBuild(root);
 };
 module.exports.verifyBundle=verifyBundle;

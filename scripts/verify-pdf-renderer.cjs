@@ -11,7 +11,7 @@ if(!['all','mac','win'].includes(target)||args.some(a=>a!==targetArg)){
  process.exit(1);
 }
 const check=(name,fn)=>{try{fn();console.log('PASS '+name);}catch(e){fail++;console.error('FAIL '+name+' — '+e.message);}};
-console.log('AnchorCast v1.8.2 — bundled offline PDF renderer');
+console.log('AnchorCast v1.9.0 — bundled offline PDF renderer');
 for(const file of ['src/presentation-import.js','src/presentation-pdf.js','src/pdf-renderer/render.mjs','scripts/prepare-pdf-renderer.cjs','scripts/check-pdf-renderer-build.cjs'])check(file+' syntax',()=>{const r=spawnSync(process.execPath,['--check',path.join(root,file)],{encoding:'utf8'});if(r.status)throw Error(r.stderr);});
 check('Bundled PDF.js and all staged resources',()=>require('./check-pdf-renderer-build.cjs').verifyBundle(root));
 check('PDF renderer is connected to the presentation importer',()=>{if(!fs.readFileSync(path.join(root,'src/presentation-import.js'),'utf8').includes("require('./presentation-pdf').renderPdf"))throw Error('Copy the updated presentation-import.js.');});

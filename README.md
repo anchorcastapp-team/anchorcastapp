@@ -1,5 +1,14 @@
-# ⚓ AnchorCast v1.8.2
+# ⚓ AnchorCast v1.9.0
 ### *Free & Open-Source AI Church Presentation Software*
+
+**Upcoming release — v1.9.0 is not yet published.** It consolidates the registration, macOS Whisper setup, Scripture waiting-state and presentation/PDF fixes developed under the unreleased v1.8.2 label. See the [v1.9.0 release notes](RELEASE_NOTE_v1.9.0.md) and [release preparation guide](V1.9.0_RELEASE_UPDATE_README.md).
+
+**Recording duration correction:** MP3 inspection now counts decoded audio samples, resolving the duration mismatch that could reject a full recording as an invalid trim. Run `npm run test:audio` for the audio regression checks; current verification results are recorded in `COMPLETE_PROJECT_TEST_RESULTS.json`.
+
+**v1.8.0:** reusable intro/closing voiceovers, original instrumental background, non-destructive finished MP3 exports, and the preceding detection/recorder/timer improvements. See [archived release notes](documentation/releases/RELEASE_NOTE_v1.8.0.md) and the [current build guide](GITHUB_UPDATE_GUIDE.md). Optional OpenAI voice generation uses your API account and may incur provider charges; prepared clips and imported narration can be reused offline.
+
+
+**Maintainers updating the GitHub repository:** start with [GITHUB_UPDATE_GUIDE.md](GITHUB_UPDATE_GUIDE.md). This is the complete source for the upcoming v1.9.0 desktop application and website. The registration service and admin dashboard are maintained in their separate repositories. Preserve your configured public `src/registration-service.json` before replacing files. Native Python/model/NDI build inputs remain on your build machine. This clean source package retires old patch installers, patch manifests and historical test reports; released notes are kept under [documentation/releases/](documentation/releases/README.md). The [cleanup report](documentation/maintenance/CLEANUP_REPORT.md) lists every retired or relocated file and the validation limits.
 
 <p align="center">
   <a href="https://github.com/anchorcastapp-team/anchorcastapp/stargazers">
@@ -18,6 +27,7 @@
     <img src="https://img.shields.io/badge/website-anchorcastapp.com-blue?style=for-the-badge" />
   </a>
 </p>
+
 <!-- SourceForge recognition: image links only; no JavaScript required. -->
 <p align="center">
   <strong>Recognized on SourceForge</strong>
@@ -32,6 +42,7 @@
   </a>
 </p>
 <!-- End SourceForge recognition. -->
+
 <p align="center">
   <strong>AnchorCast listens to your preacher, detects Bible verses in real time, and displays them on your projection screen — automatically.</strong><br/>
   Songs · Scripture · Media · Timer · Transcription · NDI — all in one free app.
@@ -62,7 +73,7 @@
 ```bash
 git clone https://github.com/anchorcastapp-team/anchorcastapp.git
 cd anchorcastapp
-npm install
+npm ci
 npm start
 ```
 
@@ -73,7 +84,7 @@ On Windows, double-click `start.bat`.
 ## 📥 Download
 
 👉 **[anchorcastapp.com](https://www.anchorcastapp.com)** — Windows & macOS installers (Python + Whisper bundled, fully offline)  
-👉 **[GitHub Releases](https://github.com/anchorcastapp-team/anchorcastapp/releases)** — all versions and build variants
+👉 **[GitHub Releases](https://github.com/anchorcastapp-team/anchorcastapp/releases)** — published versions and build variants; v1.9.0 installers will appear after release
 
 | Platform | Variant | Size | Description |
 |----------|---------|------|-------------|
@@ -175,6 +186,8 @@ On Windows, double-click `start.bat`.
 
 ## 🔨 Build
 
+Follow [GITHUB_UPDATE_GUIDE.md](GITHUB_UPDATE_GUIDE.md) to import the working public registration configuration, retain platform-specific runtime files, clean obsolete files from an existing checkout and run the source checks before building.
+
 ### Windows
 ```bash
 npm run build:win:full     # Full installer — Python + Whisper model bundled
@@ -203,9 +216,9 @@ GH_TOKEN=your_token npm run build:update:mac   # runs arm64 + x64
 npm run build:timer
 ```
 
-> **Windows:** Run `setup_whisper.bat` before building to create the `python\` folder. Place `vc_redist.x64.exe` in the project root for a fully offline installer. Models in a `models\` folder are bundled automatically.
+> **Windows:** Preserve the compatible Windows `python/` runtime and compiled NDI inputs from your working build. Full bundles the complete speech-model cache; Light downloads the model through the app. Follow the current build guide for verification. The retained legacy setup files are not the in-app Whisper setup path.
 
-> **macOS:** Set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` environment variables to notarize. Swap the `python/` folder to the correct architecture before each build (`aarch64-apple-darwin` for ARM64, `x86_64-apple-darwin` for Intel).
+> **macOS:** Use matching Electron, Python and NDI binaries for each target architecture. Run `scripts/verify-mac-build-inputs.cjs` with `--arch=arm64` or `--arch=x64` and the intended edition before building. Preserve your existing signing configuration and verify signing/notarization on the Mac before distribution.
 
 ---
 
@@ -231,24 +244,24 @@ whisper_server.py      # Local Whisper AI transcription server
 installer.nsh          # NSIS installer hooks (VC++, models, timer shortcut)
 scripts/
 ├── after-pack.js      # electron-builder hook — restores Python permissions on Mac
-├── notarize-mac.js    # macOS code-signing afterSign hook
+├── notarize-mac.js    # macOS notarization helper
 └── notarize-mac-cli.js  # Standalone CLI to notarize + staple DMGs after build
 build/
 └── entitlements.mac.plist  # macOS hardened runtime entitlements
-data/kjv.json          # Bundled KJV Bible
 ndi-addon/             # Native NDI SDK addon
-assets/                # App icons, splash screen, demo GIFs
+assets/                # App icons, staged PDF.js resources, other app assets
+documentation/releases/ # Archived release notes
 ```
 
 ---
 
 ## 📋 Requirements
 
-- **Node.js** 18+
+- **Node.js** 24 for the supplied development and source-verification workflow
 - **Electron** 33+ (desktop mode)
-- **Python 3.10–3.12** — optional, for local Whisper transcription (bundled in the Windows installer and macOS DMG)
+- **Compatible Python 3 runtime with Whisper packages** — needed for local Whisper transcription; the Full and Light installer configurations bundle a platform-specific runtime
 - **NDI 6 SDK** — optional, for NDI output
-- **Apple Developer ID** — optional, for macOS notarization (required for GitHub distribution)
+- **Apple Developer ID signing credentials** — needed for the signed and notarized macOS release process; source checks can run without them
 
 ---
 

@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
-# SermonCast — Quick Start Script
+# AnchorCast — Quick Start Script
 # Run this once after unzipping: bash start.sh
 
 set -e
+cd -- "$(dirname -- "$0")"
 
 echo ""
-echo "  ✝  SermonCast — AI Sermon Display"
+echo "  AnchorCast — AI Church Presentation"
 echo "  ─────────────────────────────────"
 echo ""
 
 # Check Node.js
 if ! command -v node &> /dev/null; then
   echo "  ✗ Node.js not found."
-  echo "  Please install Node.js 18+ from https://nodejs.org"
+  echo "  Please install Node.js 24 from https://nodejs.org"
   echo "  Then run this script again."
   exit 1
 fi
 
-NODE_VER=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
-if [ "$NODE_VER" -lt 18 ]; then
-  echo "  ✗ Node.js version $NODE_VER detected. Version 18+ required."
+ANCHORCAST_NODE_MAJOR=$(node -p "Number(process.versions.node.split('.')[0])")
+if [ "$ANCHORCAST_NODE_MAJOR" -lt 24 ]; then
+  echo "  ✗ Node.js version $ANCHORCAST_NODE_MAJOR detected. Use Node.js 24 or later."
   echo "  Please update at https://nodejs.org"
   exit 1
 fi
@@ -30,13 +31,13 @@ echo ""
 # Install dependencies
 if [ ! -d "node_modules" ]; then
   echo "  Installing dependencies (first run only, may take 1-2 minutes)..."
-  npm install --silent
+  npm ci
   echo "  ✓ Dependencies installed"
 else
   echo "  ✓ Dependencies already installed"
 fi
 
 echo ""
-echo "  Launching SermonCast..."
+echo "  Launching AnchorCast..."
 echo ""
 npm start

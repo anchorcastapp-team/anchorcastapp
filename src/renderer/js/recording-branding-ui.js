@@ -8,7 +8,7 @@
   let original = null, activeRequest = null, activeTask = null, selectionTimer = null, selectionPlaying = false;
   const requestId = () => 'finish-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
   async function call(method, data) {
-    if (typeof api()?.[method] !== 'function') throw Error('Apply the recording trim patch, run node scripts/install-recording-trim.cjs, and restart AnchorCast.');
+    if (typeof api()?.[method] !== 'function') throw Error('The recording controls are unavailable. Reinstall the complete AnchorCast update and restart the app.');
     const result = await api()[method](data);
     if (!result?.success) throw Error(result?.error || 'The audio operation failed.');
     return result;

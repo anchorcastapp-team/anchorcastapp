@@ -6,10 +6,14 @@
     content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;
              script-src 'self' 'unsafe-inline';
              style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-             img-src 'self' data: blob: https:;">
+             img-src 'self' data: blob: https:;
+             media-src 'self' blob:;">
   <title>AnchorCast Options</title>
   <script src="js/electron-shim.js"></script>
   <script src="js/feature-registration.js"></script>
+  <script src="js/whisper-setup-ui.js"></script>
+  <script defer src="js/recording-branding-settings.js"></script>
+  <link rel="stylesheet" href="css/recording-branding.css">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="css/app.css">
@@ -216,7 +220,7 @@
       <div class="preview-thumb" id="sidebarPreview">
         <div style="font-size:9px;color:var(--dim);text-align:center;padding:8px">Live preview</div>
       </div>
-      <div class="preview-label" id="versionInfo">AnchorCast v1.2.0</div>
+      <div class="preview-label" id="versionInfo">AnchorCast v1.9.0</div>
     </div>
   </div>
 
@@ -257,7 +261,7 @@
             <option value="manual" selected>Manual — you choose what goes live</option>
             <option value="auto">Auto — high-confidence verses display automatically</option>
           </select>
-          <div class="form-hint">In Auto mode, clearly detected verses project immediately without confirmation.</div>
+          <div class="form-hint">Auto uses the saved AI confidence threshold after a complete reference or supported quotation is confirmed. Manual never presents detections automatically.</div>
         </div>
 
         <div class="section-title">External Output (NDI / Web)</div>
@@ -1258,6 +1262,7 @@ YOUR</textarea>
             <select class="form-select" id="whisperModel">
               <option value="small.en" selected>Small English (~244 MB) — Accurate ✓</option>
             </select>
+            <div id="whisperSetupControls" style="margin-top:10px"></div>
             <div id="whisperModelManager" style="margin-top:10px;display:flex;flex-direction:column;gap:6px"></div>
             <div class="form-hint" style="margin-top:6px">
               ✓ = installed &nbsp;|&nbsp; Click <strong>Download</strong> to add more models
@@ -1272,18 +1277,21 @@ YOUR</textarea>
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">AI Confidence Threshold</label>
+          <label class="form-label">AI Confidence Threshold — detection and Auto</label>
           <select class="form-select" id="confidence">
             <option value="0.6">Low (60%) — show more results</option>
             <option value="0.75" selected>Medium (75%) — balanced</option>
-            <option value="0.85">High (85%) — precise only</option>
+            <option value="0.85">High (85%) — fewer results</option>
           </select>
+          <div class="form-hint">Used for every detection type and Auto presentation. Incomplete references wait regardless of score; related suggestions require review. Scores are heuristic, not guaranteed accuracy.</div>
         </div>
       </div>
 
       <!-- ════════════════════════════════════════════════
            AUDIO — Learning (Adaptive Transcript Memory)
       ════════════════════════════════════════════════ -->
+      <div class="pane" id="pane-audio-recording"></div>
+
       <div class="pane" id="pane-audio-learning">
 
         <div class="section-title" style="margin-top:0">Adaptive Corrections</div>
@@ -1652,7 +1660,7 @@ YOUR</textarea>
 
 <!-- Bottom bar -->
 <div class="bottom-bar">
-  <div class="version" id="versionInfo">AnchorCast v1.2.0</div>
+  <div class="version" id="versionInfo">AnchorCast v1.9.0</div>
   <div class="bottom-sp"></div>
   <button class="btn-cancel" onclick="closeSettings()">Cancel</button>
   <button class="btn-save" onclick="saveSettings()">Save Settings</button>
@@ -1666,7 +1674,7 @@ const SECTION_TABS = {
   song:       ['General', 'Font', 'Labels', 'Format'],
   scripture:  ['General', 'Font', 'Reference', 'Format'],
   pres:       ['General'],
-  audio:      ['General', 'Learning'],
+  audio:      ['General', 'Learning', 'Recording'],
   network:    ['General'],
   bible:      ['General', 'Download Bible'],
   alerts:     ['General'],
@@ -1747,11 +1755,12 @@ window.addEventListener('DOMContentLoaded', () => {
     _svFont.addEventListener('change', () => { _svLayout.value = _svFont.value; });
   }
   // Load whisper model manager
+  _loadWhisperSetupControls();
   _loadWhisperModelManager();
   // Listen for download progress and completion
   window.electronAPI?.on?.('whisper-model-progress', ({ modelId, line }) => {
     const bar = document.getElementById('wm-progress-' + modelId);
-    if (bar) bar.textContent = line.length > 60 ? line.slice(0, 60) + '…' : line;
+    if (bar) { bar.style.display = 'block'; bar.textContent = String(line || '').slice(-500); }
   });
   window.electronAPI?.on?.('whisper-model-downloaded', ({ modelId, success }) => {
     if (success) _loadWhisperModelManager(); // refresh list
@@ -2765,6 +2774,25 @@ function _showSaveToast(text, color) {
 }
 
 // ── Whisper Model Manager ─────────────────────────────────────────────────────
+let _whisperSettingsPanel = null;
+async function _loadWhisperSetupControls() {
+  const host = document.getElementById('whisperSetupControls');
+  if (!host || !window.WhisperSetupUI || !window.electronAPI?.runWhisperSetup) return;
+  if (!_whisperSettingsPanel) {
+    _whisperSettingsPanel = window.WhisperSetupUI.mount({
+      host, api: window.electronAPI,
+      model: () => document.getElementById('whisperModel')?.value || 'small.en',
+      onSuccess: () => _loadWhisperModelManager(),
+    });
+  }
+  try {
+    const status = await window.electronAPI.whisperDiagnostics?.();
+    if (status) _whisperSettingsPanel.update(status);
+  } catch (_) {
+    _whisperSettingsPanel.finish({ error: 'Setup status could not be checked. Choose Retry Setup to check again.' });
+  }
+}
+
 async function _loadWhisperModelManager() {
   const container = document.getElementById('whisperModelManager');
   const select    = document.getElementById('whisperModel');
@@ -2826,18 +2854,38 @@ async function _loadWhisperModelManager() {
     `;
 
     if (!m.installed) {
-      card.querySelector(`#wm-btn-${m.id}`)?.addEventListener('click', async () => {
-        const btn = card.querySelector(`#wm-btn-${m.id}`);
-        const prog = card.querySelector(`#wm-progress-${m.id}`);
+      card.querySelector(`[id="wm-btn-${m.id}"]`)?.addEventListener('click', async () => {
+        const btn = card.querySelector(`[id="wm-btn-${m.id}"]`);
+        const prog = card.querySelector(`[id="wm-progress-${m.id}"]`);
         btn.textContent = 'Downloading…';
         btn.disabled = true;
         if (prog) { prog.style.display = 'block'; prog.textContent = 'Starting download…'; }
-        const r = await window.electronAPI?.downloadWhisperModel?.(m.id);
-        if (r?.ok) _loadWhisperModelManager();
-        else {
-          btn.textContent = '↓ Download';
-          btn.disabled = false;
-          if (prog) prog.textContent = 'Download failed. Check internet connection.';
+        const cancel = document.createElement('button');
+        cancel.type = 'button'; cancel.textContent = 'Cancel';
+        cancel.style.cssText = 'background:transparent;color:var(--text);border:1px solid var(--border);border-radius:5px;padding:4px 8px;cursor:pointer';
+        card.appendChild(cancel);
+        cancel.addEventListener('click', async () => {
+          cancel.disabled = true;
+          try {
+            const r = await window.electronAPI?.cancelWhisperSetup?.();
+            if (r?.ok === false) throw new Error(r.error);
+            if (prog) prog.textContent = 'Cancelling download…';
+          } catch (error) {
+            if (prog) prog.textContent = error?.message || 'Could not cancel. Please try again.';
+            cancel.disabled = false;
+          }
+        });
+        try {
+          const r = await window.electronAPI?.downloadWhisperModel?.(m.id);
+          if (r?.ok) await _loadWhisperModelManager();
+          else if (prog) {
+            const guidance = Array.isArray(r?.guidance) ? r.guidance.join(' ') : r?.guidance || '';
+            prog.textContent = [r?.error || 'The model could not be downloaded.', guidance].filter(Boolean).join(' ');
+          }
+        } catch (error) {
+          if (prog) prog.textContent = error?.message || 'The model could not be downloaded. Please retry.';
+        } finally {
+          cancel.remove(); btn.textContent = '↓ Download'; btn.disabled = false;
         }
       });
     }
@@ -2845,11 +2893,14 @@ async function _loadWhisperModelManager() {
   });
 }
 
+let _displayModeDirty=false;
+document.getElementById('displayMode')?.addEventListener('change',()=>{_displayModeDirty=true;});
 async function saveSettings() {
   if (!window.electronAPI) return;
   try {
+    await window.RecordingBrandingSettings?.saveIfDirty();
     const existing = await window.electronAPI.getSettings().catch(() => ({}));
-    await window.electronAPI.saveSettings({
+    const savedResult=await window.electronAPI.saveSettings({
       ...existing,
       apiKey:               document.getElementById('apiKey')?.value || '',
       deepgramKey:          document.getElementById('deepgramKey')?.value || '',
@@ -2858,7 +2909,7 @@ async function saveSettings() {
       whisperModel:         document.getElementById('whisperModel')?.value || 'small.en',
       translation:          document.getElementById('translation')?.value || 'KJV',
       fontSize:             document.getElementById('fontSize')?.value || 'medium',
-      displayMode:          document.getElementById('displayMode')?.value || 'manual',
+      displayMode:          _displayModeDirty ? (document.getElementById('displayMode')?.value || 'manual') : (existing.displayMode || 'manual'),
       songVerticalAlign:    document.getElementById('songVerticalAlignFont')?.value || document.getElementById('songVerticalAlign')?.value || '',
       songTextTransform:    document.querySelector('input[name="songTextTransform"]:checked')?.value || 'none',
       showSongMetadata:     document.getElementById('showVerseChorusLabel')?.checked ?? false,
@@ -2996,6 +3047,8 @@ async function saveSettings() {
       ccliLicenseType:   document.getElementById('ccliLicenseType')?.value || 'streaming',
       ccliDisplayFormat: document.getElementById('ccliDisplayFormat')?.value || 'ccli_only',
     });
+    if(savedResult?.success===false)throw new Error(savedResult.error||'Settings save failed');
+    _displayModeDirty=false;
     try {
       const newModel = document.getElementById('whisperModel')?.value || 'small.en';
       const resolved = newModel === 'small' ? 'small.en'
@@ -3548,7 +3601,7 @@ function resetSongFontDefaults() {
   document.getElementById('songMarginBottom').value = '22';
 }
 
-init();
+init().then(() => window.RecordingBrandingSettings?.afterInit());
 </script>
 </body>
 </html>

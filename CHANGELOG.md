@@ -2,13 +2,48 @@
 
 All notable changes to **AnchorCast** are documented here.
 
-## [1.8.2] — Unreleased
+## [1.9.0] — Unreleased
 
-The presentation-library and import fixes previously prepared under the v1.8.1 draft are assigned to **v1.8.2**. **v1.8.0 and v1.8.1 have already been released**; their history is retained below. Release dates have not been added where none were supplied.
+**v1.9.0 is the next planned release. v1.8.2 was never released**; the work prepared under that development version is consolidated here, including registration, macOS Whisper setup, Scripture waiting-state and presentation/PDF fixes. **v1.8.0 and v1.8.1 have already been released**; their history is retained below. The publication date will be added when v1.9.0 is released.
+
+### Fixed — recording duration and Windows trim checks
+
+- Measure recording duration from streamed, explicitly formatted decoded PCM samples instead of FFmpeg progress timestamps. This covers ordinary MP3s and the recorder's pipe-written MP3s without retaining the full decoded audio in memory.
+- Keep binary audio separate from progress text, and reject incomplete audio, decoder failures and cancellation before caching a duration. Existing trim limits and original-file protections remain in force.
+- Add regression coverage for misleading progress timestamps, full-selection handling, split sample chunks and failed/cancelled inspections. The same correction applies to Windows and macOS source; native installer verification remains a release check.
+- Allow recorder and synthetic voiceover tests to discover the bundled FFmpeg on Windows and macOS, matching the existing branding/trim suites. The separate metadata test still requires ffprobe.
+
+### Source package — complete public repository
+
+- Consolidated the desktop fixes prepared during v1.8.2 development with the public website and updated privacy page. Kept the deployed registration service and admin dashboard in their separate repositories.
+- Restored the microphone PCM worklet, application license, NDI source, signing helpers and Mac application icon missing from the supplied archive. Added macOS SDK linking to the recovered NDI build configuration.
+- Added a public-only registration configuration importer that preserves the existing signing identity and refuses conflicting destination keys. No production key or credential is supplied in the archive.
+- Added repository exclusions, a source-only GitHub checks workflow and a Mac build-input verifier. Removed two legacy npm generator commands whose implementations were absent.
+- Maintained PDF resources and installer guards. Updated the desktop-only regression runner so it does not require the private backend checkout. See `COMPLETE_PROJECT_TEST_RESULTS.json` for the current package checks.
+
+### Source repository cleanup
+
+- Retired obsolete patch installers, historical patch verifiers, patch manifests, instructions and old test-result reports from the complete source project.
+- Preserved released notes unchanged under `documentation/releases/` and retained the full release history below.
+- Kept current build helpers, active source-integrity manifests, regression tests and fixtures. Tests that still protect present behavior remain even when their filenames refer to an earlier version.
+- Added a preview-first cleanup helper for existing checkouts; applying its allowlisted cleanup backs up removed files outside the project.
+- Consolidated current regression coverage under `npm test`, including recording, voiceovers, trimming, timers, build-target selection and cleanup behavior.
+- Fixed Mac Full/Light target architecture overrides so the explicit ARM64 and Intel build commands select their intended architecture.
+
+### Fixed — registration, macOS Whisper setup and pending Scripture waits
+
+- Replaced Windows-only Whisper setup/restart commands with a shared direct-Python workflow on macOS and Windows. Missing interpreter or engine packages now produce in-app guidance, progress, cancellation and retry. Managed packages are installed in a writable per-user environment; a working bundled engine is reused.
+- Corrected model Download controls for dotted model IDs. Startup uses the same runtime discovery, validates the selected cache snapshot, waits for authenticated readiness, and prevents stale child events or older model selections from replacing newer state.
+- Replaced desktop SMTP credentials with an HTTPS email service and public-key verification. Added a deployable service, configuration tool and installer configuration guard. Existing registrations and existing feature gates remain compatible. **Release builds require the working service endpoint and matching public verification key; preserve the existing configured signing identity.**
+- Added Gmail SMTP delivery to the separate registration service. A Google App Password stays in the server environment; TLS is required on port 465 or 587. Delivery waits for SMTP acceptance, has bounded timeouts and a no-email connection-check command. Existing signing keys remain valid when changing providers. Generic installer builds now exclude the standalone registration backend and generated secret filenames.
+- Made activation persistence atomic and visible on failure. Added paste-link activation, corrected registration-file import so parsing alone does not activate the app, and constrained registration/setup IPC to the app's own main frames.
+- Added autonomous expiration of incomplete Scripture waits after 15 seconds without progress, capped at 30 seconds total; ambiguous passage prompts expire after 45 seconds. Clearing, resetting and saving clear pending work without guessing verses.
+- Kept the bundled PDF lifecycle correction and all macOS/Windows PDF build guards. Refreshed the presentation manifest for the combined source files.
+- Validation: current source-package checks are recorded in `COMPLETE_PROJECT_TEST_RESULTS.json`; the earlier development-patch reports have been retired from the clean project. Native installer/transcription, real Electron PDF conversion, hosted email delivery and full browser layout checks remain required on the intended release builds.
 
 ### Fixed — bundled PDF renderer compatibility (r2)
 
-- Corrected PDF.js cleanup to use `PDFDocumentLoadingTask.destroy()` instead of calling the removed `destroy()` method on a `PDFDocumentProxy`. This resolves the `pdf.destroy is not a function` failure reported by the macOS native smoke test. Cleanup runs once across success, failure, cancellation and password-request paths; a cleanup error does not overwrite the primary rendering error.
+- Corrected PDF.js cleanup to use `PDFDocumentLoadingTask.destroy()` instead of calling the removed `destroy()` method on a `PDFDocumentProxy`. This resolves the `pdf.destroy is not a function` failure reported by the Windows native smoke test. Cleanup runs once across success, failure, cancellation and password-request paths; a cleanup error does not overwrite the primary rendering error.
 - Fixed the separate-process presentation reload test to write an unformatted numeric result to stdout. The assertion still requires exactly two persisted slides; it now passes even with terminal colours forced on.
 - Refreshed the presentation/PDF verification manifest and included the previously missing optional presentation UI test tools. An outdated manifest is rejected before comparing its stale file hashes.
 - Added `--platform=mac`, `--platform=win` and `--platform=all` to the read-only PDF build verifier. All matching build variants on the selected platform still require assets and the beforePack guard. Selecting one platform does not verify the other platform's installer.
@@ -21,7 +56,7 @@ The presentation-library and import fixes previously prepared under the v1.8.1 d
 - Added specific password-protected, malformed, unsupported-XFA, missing-bundle and timeout messages. PDF failures no longer instruct operators to install PowerPoint or LibreOffice for an existing PDF.
 - Added developer staging, a `beforePack` resource check, read-only source/dependency verification and a native Electron conversion smoke test. PDF.js is pinned to 6.5.438 and staged with its matching worker/resources/notices. End users receive the renderer in rebuilt installers rather than installing npm/Python tools themselves.
 - Rendering uses an isolated, sandboxed browser window with no Node integration or arbitrary filesystem/IPC bridge; resources and job endpoints are limited to local allowlisted paths. PDF scripting is not enabled.
-- Validation scope: source/bridge/packaging tests run locally, but the real PDF.js dependency could not be downloaded in the patch environment. Actual PDF.js decoding and native Windows/macOS installer behavior must be checked on the build machine before release. This entry describes the implemented source path, not a completed native certification.
+- Validation scope: the complete source package includes the staged PDF.js resources and source/bridge/packaging checks. Actual PDF.js decoding and native Windows/macOS installer behavior must be checked on the build machine before release. Historical patch reports have been retired; current source checks do not certify the v1.9.0 installers.
 
 ### Fixed — presentation library, saved previews and import diagnostics
 
@@ -40,9 +75,9 @@ The presentation-library and import fixes previously prepared under the v1.8.1 d
 
 ### Release scope
 
-- Retains the already-released v1.8.1 global newest-first timeline for confirmed detections and Suggestions / Review. Detection thresholds, grouping, History, Auto/Manual behavior, recording, voiceovers, trimming, timers and registration remain unchanged by this maintenance patch.
+- Retains the already-released v1.8.1 global newest-first timeline for confirmed detections and Suggestions / Review. Detection thresholds, grouping, History, Auto/Manual behavior, recording, voiceovers, trimming and timers are retained. The registration transport and incomplete-reference waiting behavior include the fixes listed above.
 - Includes the cross-platform Python discovery correction together with presentation persistence, restored previews, durable deletion and the relocated **New** toolbar action.
-- The release is numbered **1.8.2**. Source builds must use matching application-version metadata; the documentation update alone does not change `package.json`, lockfiles or displayed application labels.
+- The upcoming release is numbered **1.9.0**. Current application metadata, displayed version labels, release documents and validation manifests use this version. Historical development guide names and internal feature-revision identifiers retain their original versions.
 - PDF.js is a new build dependency; its staged browser assets are included in the installer. No new preload permission is introduced. The existing presentation-library hook in `src/main.js` must remain installed once; do not add a second copy.
 - The separate Intel Mac Settings-window loop and earlier macOS audio-duration/path test failures are not claimed as fixed by this release.
 

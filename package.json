@@ -1,6 +1,6 @@
 {
   "name": "anchorcast",
-  "version": "1.7.0",
+  "version": "1.9.0",
   "description": "AI-powered worship presentation, sermon transcript and Bible casting app for churches",
   "main": "src/main.js",
   "author": "AnchorCast",
@@ -28,8 +28,6 @@
     "prebuild:mac:full:x64": "npm run prepare:build:mac",
     "prebuild:mac:light:arm": "npm run prepare:build:mac",
     "prebuild:mac:light:x64": "npm run prepare:build:mac",
-    "generate-license": "node generate-license.js",
-    "generate": "node generate.js",
     "build:timer": "electron-builder --config electron-builder-timer.json --win",
     "start:timer": "electron src/timer-main.js",
     "build:win:update": "electron-builder --config electron-builder-win-update.json",
@@ -45,16 +43,48 @@
     "build:mac:full:x64:signed": "npm run build:mac:full:x64",
     "build:mac:light:x64:signed": "npm run build:mac:light:x64",
     "verify:mac:identity": "security find-identity -v -p codesigning",
-    "notarize:mac": "node scripts/notarize-mac-cli.js"
+    "notarize:mac": "node scripts/notarize-mac-cli.js",
+    "test:detection-grouping": "node --test scripts/test-detection-grouping.cjs",
+    "test:maintenance": "node scripts/test-maintenance-fix.cjs",
+    "verify:source": "node scripts/verify-maintenance-fix.cjs --source-only",
+    "verify:mac:inputs": "node scripts/verify-mac-build-inputs.cjs --arch=arm64 --variant=light",
+    "test": "node scripts/test-project.cjs",
+    "test:whisper": "node --test scripts/test-whisper-setup.cjs scripts/test-whisper-integration.cjs",
+    "test:presentations": "node --test scripts/test-presentation-persistence.cjs scripts/test-bundled-pdf.cjs scripts/test-pdf-renderer-lifecycle.cjs scripts/test-pdf-fix-verifiers.cjs",
+    "test:registration": "node --test scripts/test-registration-client.cjs scripts/test-registration-fix.cjs scripts/test-registration-packaging.cjs scripts/test-import-registration-config.cjs",
+    "test:audio": "node --test scripts/test-audio-recorder.cjs scripts/test-recording-branding.cjs scripts/test-recording-trim.cjs scripts/test-recording-duration.cjs scripts/test-recorder-indicator.cjs scripts/test-voiceover-script-only.cjs",
+    "test:timers": "node --test scripts/test-timer-overtime.cjs scripts/test-timer-visibility.cjs",
+    "verify:presentations": "node scripts/verify-presentations.cjs",
+    "verify:pdf": "node scripts/verify-pdf-renderer.cjs --platform=all",
+    "clean:legacy": "node scripts/clean-legacy-files.cjs"
   },
   "dependencies": {
+    "adm-zip": "^0.5.10",
     "electron-updater": "^6.3.9",
     "express": "^5.2.1",
-    "adm-zip": "^0.5.10"
+    "ffmpeg-static": "5.3.0"
   },
   "devDependencies": {
+    "@electron/notarize": "^2.5.0",
     "electron": "^33.0.0",
     "electron-builder": "^24.13.3",
-    "@electron/notarize": "^2.5.0"
+    "pdfjs-dist": "6.5.438"
+  },
+  "build": {
+    "files": [
+      "!registration-service{,/**}",
+      "!admin-dashboard{,/**}",
+      "!**/registration-service.env",
+      "!**/admin-dashboard.env",
+      "!**/registration-private-key.pem",
+      "!**/.env",
+      "!**/.env.*",
+      "!**/*.p12",
+      "!**/*.pfx",
+      "!**/*.key",
+      "!**/*_old.*",
+      "!**/*.old.*",
+      "!**/*.bak"
+    ]
   }
 }
