@@ -44,6 +44,7 @@ console.log(`\nFound ${dmgFiles.length} DMG(s) to notarize:`);
 dmgFiles.forEach(f => console.log(' -', path.basename(f)));
 
 async function run() {
+  const successful = [];
   for (const dmgPath of dmgFiles) {
     const name = path.basename(dmgPath);
     console.log(`\n[notarize] Submitting: ${name}`);
@@ -58,7 +59,9 @@ async function run() {
         teamId,
       });
       console.log(`[notarize] ✓ ${name} — notarized successfully`);
+      successful.push(dmgPath);
     } catch (err) {
+      process.exitCode = 1;
       console.error(`[notarize] ✗ ${name} — failed:`);
       console.error('  ', err.message);
       // Show detailed error if available
@@ -69,16 +72,13 @@ async function run() {
     }
   }
 
-  console.log('\n[notarize] Done. Staple and verify:');
-  dmgFiles.forEach(f => {
+  if (process.exitCode) console.error('\n[notarize] One or more submissions failed. Do not publish those artifacts.');
+  console.log('\n[notarize] Verify successfully notarized artifacts (@electron/notarize has stapled them):');
+  successful.forEach(f => {
     const name = path.basename(f);
-    console.log(`  xcrun stapler staple "dist/${name}"`);
-  });
-  console.log('\nVerify:');
-  dmgFiles.forEach(f => {
-    const name = path.basename(f);
+    console.log(`  xcrun stapler validate "dist/${name}"`);
     console.log(`  spctl -a -vvv --type install "dist/${name}"`);
   });
 }
 
-run();
+run().catch(error => { console.error('[notarize] Failed:', error.message); process.exitCode = 1; });
