@@ -1,37 +1,105 @@
 name: Notarize Existing macOS DMG
+run-name: Notarize ${{ inputs.dmg_name }} from ${{ inputs.release_tag }}
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "GitHub release tag, example: v1.8.1"
+        description: "Release containing the DMG, example: v1.9.0"
+        type: string
         required: true
-        default: "v1.8.1"
+        default: "v1.9.0"
       dmg_name:
-        description: "Exact DMG asset name already uploaded to the release"
+        description: "Exact DMG filename in that release (no path or wildcards)"
+        type: string
         required: true
-        default: "AnchorCastUpdate_v1.8.1_arm64.dmg"
+        default: "AnchorCastUpdate_v1.9.0_arm64.dmg"
 
 permissions:
   contents: write
+
+# Serialize replacements of the same release asset.
+concurrency:
+  group: notarize-dmg-${{ github.repository }}-${{ inputs.release_tag }}-${{ inputs.dmg_name }}
+  cancel-in-progress: false
 
 jobs:
   notarize-existing-dmg:
     name: Notarize and replace release DMG
     runs-on: macos-latest
+    timeout-minutes: 90
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Check required secrets
+      # This workflow processes an existing release asset; no source checkout is needed.
+      - name: Validate release and exact DMG asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          DMG_NAME: ${{ inputs.dmg_name }}
         shell: bash
         run: |
-          test -n "${{ secrets.APPLE_ID }}" || (echo "Missing APPLE_ID secret" && exit 1)
-          test -n "${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}" || (echo "Missing APPLE_APP_SPECIFIC_PASSWORD secret" && exit 1)
-          test -n "${{ secrets.APPLE_TEAM_ID }}" || (echo "Missing APPLE_TEAM_ID secret" && exit 1)
-          test -n "${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}" || (echo "Missing MAC_CERTIFICATE_P12_BASE64 secret" && exit 1)
-          test -n "${{ secrets.MAC_CERTIFICATE_PASSWORD }}" || (echo "Missing MAC_CERTIFICATE_PASSWORD secret" && exit 1)
+          set -euo pipefail
+          case "$RELEASE_TAG" in
+            ""|-*|*$'\r'*|*$'\n'*)
+              echo "::error::Enter a release tag such as v1.9.0, without line breaks or a leading dash."
+              exit 1
+              ;;
+          esac
+          # gh download treats --pattern as a glob, and gh upload treats # as a label.
+          case "$DMG_NAME" in
+            ""|-*|*/*|*\\*|*\**|*\?*|*\[*|*\]*|*'#'*|*$'\r'*|*$'\n'*)
+              echo "::error::Enter one exact DMG filename, without a path, wildcards, #, line breaks, or a leading dash."
+              exit 1
+              ;;
+          esac
+          case "$DMG_NAME" in
+            *.dmg) ;;
+            *) echo "::error::The selected asset must have a .dmg extension."; exit 1 ;;
+          esac
+
+          printf 'Repository: %s\nRelease: %s\nDMG: %s\n' "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$DMG_NAME"
+          mkdir -p notarize-work
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,assets > notarize-work/release.json; then
+            echo "::error::Cannot read the selected release. Check release_tag and repository access."
+            exit 1
+          fi
+
+          if ! jq -e --arg name "$DMG_NAME" \
+            'any(.assets[]; .name == $name)' notarize-work/release.json > /dev/null; then
+            printf '::error::Release %s does not contain an asset named %s.\n' "$RELEASE_TAG" "$DMG_NAME"
+            echo "Set release_tag to the release containing this DMG, or choose one of its exact asset names below."
+            echo "Assets available in the selected release:"
+            jq -r '.assets[].name | "  - " + .' notarize-work/release.json
+            exit 1
+          fi
+          echo "Confirmed: the exact DMG exists in the selected release."
+
+      - name: Check required secrets
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MAC_CERTIFICATE_P12_BASE64: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for required_name in APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID MAC_CERTIFICATE_P12_BASE64 MAC_CERTIFICATE_PASSWORD; do
+            test -n "${!required_name:-}" || { echo "::error::Missing $required_name secret"; exit 1; }
+          done
+
+      - name: Download DMG from GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          DMG_NAME: ${{ inputs.dmg_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$DMG_NAME" --dir notarize-work --clobber
+          test -s "notarize-work/$DMG_NAME" || { echo "::error::DMG was not downloaded or is empty: $DMG_NAME"; exit 1; }
 
       - name: Import Developer ID certificate
         env:
@@ -40,7 +108,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "$MAC_CERTIFICATE_P12_BASE64" | base64 --decode > certificate.p12
+          printf '%s' "$MAC_CERTIFICATE_P12_BASE64" | base64 --decode > certificate.p12
           security create-keychain -p "anchorcast-ci" build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p "anchorcast-ci" build.keychain
@@ -55,20 +123,8 @@ jobs:
         run: |
           set -euo pipefail
           SIGNING_IDENTITY=$(security find-identity -v -p codesigning build.keychain | grep "Developer ID Application" | head -n 1 | sed -E 's/^ *[0-9]+\) [A-F0-9]+ "(.+)"$/\1/')
-          test -n "$SIGNING_IDENTITY" || (echo "No Developer ID Application identity found." && exit 1)
+          test -n "$SIGNING_IDENTITY" || { echo "::error::No Developer ID Application identity found."; exit 1; }
           echo "identity=$SIGNING_IDENTITY" >> "$GITHUB_OUTPUT"
-
-      - name: Download DMG from GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          DMG_NAME: ${{ inputs.dmg_name }}
-        shell: bash
-        run: |
-          mkdir -p notarize-work
-          cd notarize-work
-          gh release download "$RELEASE_TAG" --pattern "$DMG_NAME" --clobber
-          test -f "$DMG_NAME" || (echo "DMG was not downloaded: $DMG_NAME" && exit 1)
 
       - name: Check DMG signature and sign only if needed
         env:
@@ -93,6 +149,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         shell: bash
         run: |
+          set -euo pipefail
           xcrun notarytool store-credentials "AnchorCastNotaryCI" \
             --apple-id "$APPLE_ID" \
             --team-id "$APPLE_TEAM_ID" \
@@ -104,6 +161,7 @@ jobs:
           DMG_NAME: ${{ inputs.dmg_name }}
         shell: bash
         run: |
+          set -euo pipefail
           cd notarize-work
           xcrun notarytool submit "$DMG_NAME" \
             --keychain-profile "AnchorCastNotaryCI" \
@@ -115,6 +173,7 @@ jobs:
           DMG_NAME: ${{ inputs.dmg_name }}
         shell: bash
         run: |
+          set -euo pipefail
           cd notarize-work
           xcrun stapler staple "$DMG_NAME"
           xcrun stapler validate "$DMG_NAME"
@@ -124,8 +183,9 @@ jobs:
           DMG_NAME: ${{ inputs.dmg_name }}
         shell: bash
         run: |
+          set -euo pipefail
           cd notarize-work
-          spctl -a -vvv --type install "$DMG_NAME"
+          spctl -a -vvv --type open --context context:primary-signature "$DMG_NAME"
 
       - name: Replace release asset with same filename
         env:
@@ -134,5 +194,6 @@ jobs:
           DMG_NAME: ${{ inputs.dmg_name }}
         shell: bash
         run: |
+          set -euo pipefail
           cd notarize-work
-          gh release upload "$RELEASE_TAG" "$DMG_NAME" --clobber
+          gh release upload "$RELEASE_TAG" "$DMG_NAME" --repo "$GITHUB_REPOSITORY" --clobber
