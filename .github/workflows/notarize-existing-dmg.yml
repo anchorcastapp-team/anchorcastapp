@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "GitHub release tag, example: v1.8.1"
+        description: "GitHub release tag, example: v1.9.0"
         required: true
-        default: "v1.8.1"
+        default: "v1.9.0"
       dmg_name:
         description: "Exact DMG asset name already uploaded to the release"
         required: true
-        default: "AnchorCastUpdate_v1.8.1_arm64.dmg"
+        default: "AnchorCastUpdate_v1.9.0_arm64.dmg"
 
 permissions:
   contents: write
@@ -25,13 +25,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Check required secrets
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MAC_CERTIFICATE_P12_BASE64: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
         shell: bash
         run: |
-          test -n "${{ secrets.APPLE_ID }}" || (echo "Missing APPLE_ID secret" && exit 1)
-          test -n "${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}" || (echo "Missing APPLE_APP_SPECIFIC_PASSWORD secret" && exit 1)
-          test -n "${{ secrets.APPLE_TEAM_ID }}" || (echo "Missing APPLE_TEAM_ID secret" && exit 1)
-          test -n "${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}" || (echo "Missing MAC_CERTIFICATE_P12_BASE64 secret" && exit 1)
-          test -n "${{ secrets.MAC_CERTIFICATE_PASSWORD }}" || (echo "Missing MAC_CERTIFICATE_PASSWORD secret" && exit 1)
+          set -euo pipefail
+          for required_name in APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID MAC_CERTIFICATE_P12_BASE64 MAC_CERTIFICATE_PASSWORD; do
+            test -n "${!required_name:-}" || { echo "Missing $required_name secret"; exit 1; }
+          done
 
       - name: Import Developer ID certificate
         env:
