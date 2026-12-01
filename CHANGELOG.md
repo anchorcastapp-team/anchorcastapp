@@ -2,9 +2,9 @@
 
 All notable changes to **AnchorCast** are documented here.
 
-## [1.9.0] — Unreleased
+## [1.9.0] — Released
 
-**v1.9.0 is the next planned release. v1.8.2 was never released**; the work prepared under that development version is consolidated here, including registration, macOS Whisper setup, Scripture waiting-state and presentation/PDF fixes. **v1.8.0 and v1.8.1 have already been released**; their history is retained below. The publication date will be added when v1.9.0 is released.
+The work prepared under that development version is consolidated here, including registration, macOS Whisper setup, Scripture waiting-state and presentation/PDF fixes. **v1.8.0 and v1.8.1 have already been released**; their history is retained below. 
 
 ### Fixed — recording duration and Windows trim checks
 
@@ -77,7 +77,7 @@ All notable changes to **AnchorCast** are documented here.
 
 - Retains the already-released v1.8.1 global newest-first timeline for confirmed detections and Suggestions / Review. Detection thresholds, grouping, History, Auto/Manual behavior, recording, voiceovers, trimming and timers are retained. The registration transport and incomplete-reference waiting behavior include the fixes listed above.
 - Includes the cross-platform Python discovery correction together with presentation persistence, restored previews, durable deletion and the relocated **New** toolbar action.
-- The upcoming release is numbered **1.9.0**. Current application metadata, displayed version labels, release documents and validation manifests use this version. Historical development guide names and internal feature-revision identifiers retain their original versions.
+- The current application metadata, displayed version labels, release documents and validation manifests use this version. Historical development guide names and internal feature-revision identifiers retain their original versions.
 - PDF.js is a new build dependency; its staged browser assets are included in the installer. No new preload permission is introduced. The existing presentation-library hook in `src/main.js` must remain installed once; do not add a second copy.
 - The separate Intel Mac Settings-window loop and earlier macOS audio-duration/path test failures are not claimed as fixed by this release.
 
