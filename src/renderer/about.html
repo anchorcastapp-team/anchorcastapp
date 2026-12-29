@@ -146,7 +146,7 @@
     <div class="info-row">
       <span class="info-lbl">Contact</span>
       <span class="info-val">
-        <a onclick="openUrl('mailto:info@kaitamtech.com')">info@kaitamtech.com</a>
+        <a onclick="openUrl('mailto:info@anchorcastapp.com')">info@anchorcastapp.com</a>
       </span>
     </div>
 
@@ -226,9 +226,9 @@
         card.className = 'reg-card registered';
         card.innerHTML =
           '<div class="reg-badge" style="color:#2ecc71">✅ Registered</div>' +
-          '<div class="reg-name">' + (reg.fullName||'') + '</div>' +
-          '<div class="reg-email">' + (reg.email||'') + '</div>' +
-          (reg.churchName ? '<div class="reg-church">' + reg.churchName + '</div>' : '') +
+          '<div class="reg-name">' + escH(reg.fullName||'') + '</div>' +
+          '<div class="reg-email">' + escH(reg.email||'') + '</div>' +
+          (reg.churchName ? '<div class="reg-church">' + escH(reg.churchName) + '</div>' : '') +
           (date ? '<div class="reg-date">Registered on ' + date + '</div>' : '');
       } else {
         card.className = 'reg-card unregistered';
@@ -244,6 +244,8 @@
   }
 
   init();
+
+function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 </script>
 <script>
 (function(){

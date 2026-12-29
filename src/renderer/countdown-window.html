@@ -216,6 +216,18 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(-
 .btn-stop:hover{border-color:rgba(231,76,60,.4);color:#ff8f86;
   background:rgba(231,76,60,.06)}
 
+.btn-visibility{
+  width:100%;margin-top:8px;padding:10px 14px;border:1px solid var(--border-lit);
+  border-radius:10px;background:var(--card);color:var(--text);font-family:inherit;
+  font-size:13px;font-weight:700;cursor:pointer;transition:var(--transition)
+}
+.btn-visibility:hover:not(:disabled){border-color:var(--gold);color:var(--gold)}
+.btn-visibility.is-hidden{border-color:var(--gold-dim);background:var(--gold-glow);color:var(--gold)}
+.btn-visibility:disabled{opacity:.5;cursor:not-allowed}
+.btn-visibility:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.projection-status{font-size:11px;line-height:1.5;color:var(--sub);margin-top:6px}
+.live-badge.hidden-on-projection{color:var(--gold);border-color:var(--gold-dim);background:var(--gold-glow)}
+
 .hint{font-size:11px;color:var(--dim);line-height:1.6;padding-top:2px}
 .hint strong{color:var(--sub)}
 
@@ -304,6 +316,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(-
 }
 .warn-badge.show{display:inline-flex}
 @keyframes previewBlink{0%,100%{opacity:1}50%{opacity:.15}}
+.p-time{white-space:nowrap;font-variant-numeric:tabular-nums}
 .p-time.warning{color:#e74c3c !important;animation:previewBlink var(--preview-blink-speed,1s) infinite}
 .p-time.overtime{color:#e74c3c !important;animation:previewBlink var(--preview-blink-speed,1s) infinite}
 
@@ -328,7 +341,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(-
     <div class="topbar-sub">Countdown &amp; Count-up Display</div>
   </div>
   <div class="live-badge" id="liveBadge">
-    <span class="live-dot"></span>Live
+    <span class="live-dot"></span><span id="liveBadgeText">Live</span>
   </div>
 </div>
 
@@ -359,6 +372,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(-
 
     <div class="section" id="durationSection">
       <div class="section-label">Duration</div>
+      <p style="font-size:11px;color:var(--sub);line-height:1.5;margin:0 0 10px">At 00:00, red blinking continues with overtime: -00:01, -00:02… Press Stop to end.</p>
       <div class="time-row">
         <div class="num-group">
           <input id="minutesInput" class="nbox" type="number" min="0" value="30"/>
@@ -502,6 +516,9 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(-
         <button class="btn-stop" id="stopBtn">■ &nbsp;Stop</button>
         <button class="btn-flash" id="flashBtn" title="Hold to flash faster">⚡ Flash Faster</button>
       </div>
+      <button type="button" class="btn-visibility" id="timerVisibilityBtn" disabled
+        aria-describedby="timerProjectionStatus" title="Start a timer first">Hide on Projection</button>
+      <div class="projection-status" id="timerProjectionStatus" role="status" aria-live="polite">Start a timer to control its projection visibility.</div>
       <div class="hint" style="margin-top:10px">
         Reset returns to <strong>Edge</strong> position and <strong>100%</strong> font size.<br>
         <span style="color:var(--dim)">Closing this window does <strong style="color:var(--sub)">not</strong> stop the running timer.</span>
@@ -512,7 +529,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(-
 
   <!-- RIGHT: Preview -->
   <div class="right">
-    <div class="preview-label">Live Preview</div>
+    <div class="preview-label">Timer Monitor · Operator Only</div>
 
     <div class="preview-card" id="previewBox">
       <div class="warn-badge" id="warnBadge">⚠ Warning</div>
@@ -614,8 +631,10 @@ body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(-
 
 </div>
 
+<script src="js/timer-utils.js"></script>
 <script>
 let timerMode='countdown', timerPosition='edge', timerScale=1.0, timerLive=false;
+let timerProjectionVisible = true, _timerStartedAt = null, _timerVisibilityPending = false;
 
 function setActive(group, activeId) {
   group.forEach(id => {
@@ -627,7 +646,26 @@ function setActive(group, activeId) {
 function updateLiveVisuals() {
   const badge    = document.getElementById('liveBadge');
   const startBtn = document.getElementById('startBtn');
-  if (badge)    badge.classList.toggle('on', timerLive);
+  if (badge) {
+    badge.classList.toggle('on', timerLive);
+    badge.classList.toggle('hidden-on-projection', timerLive && !timerProjectionVisible);
+    document.getElementById('liveBadgeText').textContent = timerProjectionVisible ? 'Live' : 'Running · hidden';
+  }
+  const visibilityBtn = document.getElementById('timerVisibilityBtn');
+  if (visibilityBtn) {
+    visibilityBtn.disabled = !timerLive || _timerVisibilityPending;
+    visibilityBtn.textContent = timerLive && !timerProjectionVisible ? 'Show on Projection' : 'Hide on Projection';
+    visibilityBtn.classList.toggle('is-hidden', timerLive && !timerProjectionVisible);
+    visibilityBtn.setAttribute('aria-busy', String(_timerVisibilityPending));
+    visibilityBtn.title = !timerLive ? 'Start a timer first' : timerProjectionVisible
+      ? 'Hide the timer and its label on projection without stopping it'
+      : 'Show the current timer on projection without restarting it';
+  }
+  const status = document.getElementById('timerProjectionStatus');
+  const message = !timerLive ? 'Start a timer to control its projection visibility.' : timerProjectionVisible
+    ? 'Visible on projection. Hiding does not stop the timer.'
+    : 'Hidden on projection — timer and overtime are still running.';
+  if (status && status.textContent !== message) status.textContent = message;
   if (startBtn) {
     startBtn.classList.toggle('running', timerLive);
     startBtn.textContent = timerLive ? '⏸  Running…' : '▶  Start';
@@ -673,7 +711,7 @@ function updatePreview() {
 
   document.getElementById('previewTitle').textContent = title.toUpperCase();
   const pt = document.getElementById('previewTime');
-  pt.textContent = `${m}:${s}`;
+  if (!previewInterval) pt.textContent = AnchorCastTimer.formatTime(Number(m) * 60 + Number(s));
   // Fit font to preview card — never overflow
   fitPreviewFont();
 
@@ -700,6 +738,7 @@ function updatePreview() {
   document.getElementById('timerColorVal').textContent = timerColor;
   document.getElementById('labelColorVal').textContent = labelColor;
 
+  if (previewInterval) tickPreview();
   updateLiveVisuals();
 }
 
@@ -719,7 +758,7 @@ let _previewEnded = false;
 
 // Flash faster handled by #flashBtn (mousedown/mouseup/mouseleave)
 
-function startPreviewCountdown(seconds, mode) {
+function startPreviewCountdown(seconds, mode, state = null) {
   stopPreviewCountdown();
   _previewBlinkSpeed = 1.0;
   _previewEnded = false;
@@ -728,15 +767,20 @@ function startPreviewCountdown(seconds, mode) {
   const _fb = document.getElementById('flashBtn');
   if (_fb) _fb.classList.remove('visible', 'pressing');
   previewTotalSecs = seconds;
-  previewMode = mode;
-  previewWarnSecs = seconds <= 300 ? 60 : Math.ceil(seconds * 0.1);
-  previewEndTime  = mode === 'countdown' ? Date.now() + seconds * 1000 : Date.now();
-  previewInterval = setInterval(tickPreview, 500);
+  previewMode = AnchorCastTimer.normalizeMode(mode);
+  previewWarnSecs = AnchorCastTimer.warningSeconds(seconds);
+  previewEndTime = AnchorCastTimer.baseline(state || { seconds, mode: previewMode });
+  timerProjectionVisible = AnchorCastTimer.projectionIsVisible(state);
+  _timerStartedAt = state?.startedAt ?? null;
+  const speed = AnchorCastTimer.flashSpeed(state?.data?.flashSpeed ?? state?.flashSpeed);
+  document.documentElement.style.setProperty('--preview-blink-speed', speed + 's');
+  previewInterval = setInterval(tickPreview, 100);
   tickPreview();
 }
 
 function stopPreviewCountdown() {
   if (previewInterval) { clearInterval(previewInterval); previewInterval = null; }
+  previewEndTime = null;
   const pt = document.getElementById('previewTime');
   const wb = document.getElementById('warnBadge');
   const fb = document.getElementById('flashBtn');
@@ -744,13 +788,8 @@ function stopPreviewCountdown() {
   if (wb) wb.classList.remove('show');
   if (fb) { fb.classList.remove('visible','pressing'); }
   document.documentElement.style.setProperty('--preview-blink-speed', '1s');
-  // Restore original title if it was changed by end message
-  const titleInp = document.getElementById('titleInput');
-  if (titleInp && titleInp.dataset.origValue !== undefined) {
-    titleInp.value = titleInp.dataset.origValue;
-    titleInp.style.color = '';
-    delete titleInp.dataset.origValue;
-  }
+  const title = document.getElementById('previewTitle');
+  if (title) title.textContent = (document.getElementById('titleInput')?.value || '').toUpperCase();
   _previewEnded = false;
   _previewBlinkSpeed = 1.0;
   document.documentElement.style.setProperty('--preview-blink-speed', '1s');
@@ -759,53 +798,32 @@ function stopPreviewCountdown() {
 function tickPreview() {
   const pt = document.getElementById('previewTime');
   const wb = document.getElementById('warnBadge');
-  if (!pt || !previewEndTime) return;
-  const now = Date.now();
-  let secs;
-  if (previewMode === 'countdown') {
-    secs = Math.max(0, Math.ceil((previewEndTime - now) / 1000));
-    const mins = Math.floor(secs / 60);
-    const s    = String(secs % 60).padStart(2,'0');
-    pt.textContent = `${mins}:${s}`;
-    const isWarn  = secs <= previewWarnSecs && secs > 0;
-    const isOver  = secs === 0;
-    pt.classList.toggle('warning',  isWarn);
-    pt.classList.toggle('overtime', isOver);
-    // Show Flash Faster button during WARNING (red) and overtime
-    const fb = document.getElementById('flashBtn');
-    if (fb) fb.classList.toggle('visible', isWarn || isOver || _previewEnded);
-    // Override inline color during warning/overtime
-    const userColor = document.getElementById('timerColorPicker')?.value || '#ffffff';
-    pt.style.color = (isWarn || isOver) ? '#e74c3c' : userColor;
-    if (wb) {
-      wb.classList.toggle('show', isWarn || isOver);
-      wb.textContent = isOver ? '⏰ Time Up!' : '⚠ Warning';
-    }
-    if (isOver && !_previewEnded) {
-      _previewEnded = true;
-      const wb = document.getElementById('warnBadge');
-      if (wb) { wb.classList.add('show'); wb.textContent = '⏰ Time Up!'; }
-      // Show end message in the title input area
-      const titleInp = document.getElementById('titleInput');
-      if (titleInp && titleInp.dataset.origValue === undefined) {
-        titleInp.dataset.origValue = titleInp.value;
-        titleInp.value = 'Thank you. Kindly conclude your session.';
-        titleInp.style.color = '#e74c3c';
-      }
-      // Keep blinking — don't call stopPreviewCountdown()
-      // Spacebar will speed up the blink
-    }
-  } else {
-    secs = Math.floor((now - previewEndTime) / 1000);
-    const mins = Math.floor(secs / 60);
-    const s    = String(secs % 60).padStart(2,'0');
-    pt.textContent = `${mins}:${s}`;
+  if (!pt || previewEndTime === null) return;
+  const frame = AnchorCastTimer.frame(previewEndTime, previewMode, previewWarnSecs);
+  const changed = pt.textContent !== frame.text;
+  pt.textContent = frame.text;
+  pt.classList.toggle('warning', frame.warning);
+  pt.classList.toggle('overtime', frame.overtime);
+  const urgent = frame.warning || frame.overtime;
+  document.getElementById('flashBtn')?.classList.toggle('visible', urgent);
+  pt.style.color = urgent ? '#e74c3c' : (document.getElementById('timerColorPicker')?.value || '#ffffff');
+  if (wb) {
+    wb.classList.toggle('show', urgent);
+    wb.textContent = frame.overtime ? '⏰ Overtime' : '⚠ Warning';
   }
+  _previewEnded = frame.overtime;
+  const title = document.getElementById('previewTitle');
+  if (title) title.textContent = frame.overtime
+    ? 'Thank you. Kindly conclude your session.'
+    : (document.getElementById('titleInput')?.value || '').toUpperCase();
+  if (changed) fitPreviewFont();
 }
 
+let _timerStateRevision = 0;
 let _ignoreNextSync = false; // prevent echo-back from our own showTimer call
 
 async function startTimer() {
+  const requestRevision = ++_timerStateRevision;
   const minutes    = parseInt(document.getElementById('minutesInput').value || '0', 10);
   const secs       = parseInt(document.getElementById('secondsInput').value || '0', 10);
   const seconds    = (minutes * 60) + secs;
@@ -828,7 +846,9 @@ async function startTimer() {
     timerFont, timerColor, labelFont, labelColor
   });
 
-  if (result?.error) {
+  if (requestRevision !== _timerStateRevision) { _ignoreNextSync = false; return; }
+
+  if (result?.error || result?.success === false) {
     _showCountdownToast('⚠ ' + result.error, 'error');
     _ignoreNextSync = false;
     return; // Stop — do not start preview or mark as live
@@ -842,7 +862,7 @@ async function startTimer() {
   }
 
   timerLive = true;
-  startPreviewCountdown(seconds, timerMode);
+  startPreviewCountdown(seconds, timerMode, result?.state);
   updatePreview();
   setTimeout(() => { _ignoreNextSync = false; }, 300);
 }
@@ -866,11 +886,47 @@ function _showCountdownToast(msg, type) {
 }
 
 async function stopTimer() {
+  _timerStateRevision++;
   // Stop the actual projection timer
   await window.electronAPI?.stopTimer?.();
   timerLive = false;
   stopPreviewCountdown();
   updatePreview();
+}
+
+function syncTimerVisibility(state) {
+  if (!state || typeof state.running !== 'boolean') return;
+  if (!state.running || !timerLive || _timerStartedAt !== state.startedAt) {
+    syncTimerState(state);
+    return;
+  }
+  _timerStateRevision++;
+  timerProjectionVisible = AnchorCastTimer.projectionIsVisible(state);
+  // Do not touch previewEndTime, the interval, the title, or the selected inputs.
+  updateLiveVisuals();
+}
+
+async function toggleTimerProjectionVisibility() {
+  if (!timerLive || _timerVisibilityPending) return;
+  if (!window.electronAPI?.setTimerProjectionVisible) {
+    _showCountdownToast('Timer visibility is unavailable. Apply both preloads and restart AnchorCast.', 'error');
+    return;
+  }
+  _timerVisibilityPending = true;
+  updateLiveVisuals();
+  const requestRevision = _timerStateRevision;
+  try {
+    const result = await window.electronAPI.setTimerProjectionVisible({
+      visible: !timerProjectionVisible, expectedStartedAt: _timerStartedAt
+    });
+    if (requestRevision === _timerStateRevision && result?.state) syncTimerVisibility(result.state);
+    if (!result?.success) _showCountdownToast(result?.error || 'Could not change timer visibility.', 'error');
+  } catch (error) {
+    _showCountdownToast('Could not change timer visibility. Please try again.', 'error');
+  } finally {
+    _timerVisibilityPending = false;
+    updateLiveVisuals();
+  }
 }
 
 // Close window WITHOUT stopping the running timer
@@ -948,6 +1004,7 @@ document.getElementById('fontResetBtn').addEventListener('click', async () => {
 // Start / Stop
 document.getElementById('startBtn').addEventListener('click', startTimer);
 document.getElementById('stopBtn').addEventListener('click', stopTimer);
+document.getElementById('timerVisibilityBtn').addEventListener('click', toggleTimerProjectionVisibility);
 
 // ── Projection Background Panel ───────────────────────────────────────────────
 (async function initBgPanel() {
@@ -1046,7 +1103,9 @@ updatePreview();
 // ── Sync with any running timer when window opens ────────────────────────────
 (async () => {
   try {
+    const restoreRevision = _timerStateRevision;
     const state = await window.electronAPI?.getTimerState?.();
+    if (restoreRevision !== _timerStateRevision) return;
     if (state?.running) {
       // Pre-fill controls with current timer settings
       const mins = Math.floor(state.seconds / 60);
@@ -1074,8 +1133,8 @@ updatePreview();
       }
       if (state.scale) timerScale = state.scale;
       updatePreview();
-      // Start the live preview countdown from remaining time
-      startPreviewCountdown(state.remaining, state.mode);
+      // Use the original baseline so reopening in overtime preserves elapsed time.
+      startPreviewCountdown(state.seconds ?? 0, state.mode, state);
       timerLive = true;
       updateLiveVisuals();
     }
@@ -1149,10 +1208,19 @@ updatePreview();
   });
 })();
 
-// Listen for timer-state-sync from main (when another window starts a timer)
-window.electronAPI?.on?.('timer-state-sync', (state) => {
+// Full state sync (new timer or recovery). Visibility-only events do not reset
+// this window's timer monitor or its unsaved input edits.
+function syncTimerState(state) {
   if (!state) return;
-  if (_ignoreNextSync) return;
+  _timerStateRevision++;
+  if (state.running === false) {
+    timerLive = false;
+    timerProjectionVisible = true;
+    _timerStartedAt = null;
+    stopPreviewCountdown();
+    updateLiveVisuals();
+    return;
+  }
 
   timerLive = true;
   const mins = Math.floor((state.seconds || 0) / 60);
@@ -1178,31 +1246,21 @@ window.electronAPI?.on?.('timer-state-sync', (state) => {
   updatePreview();
   stopPreviewCountdown();
 
-  const serverNow = Number(state.serverNow || Date.now());
-  const clientNow = Date.now();
-  const skewMs = clientNow - serverNow;
-  const startedAt = Number(state.startedAt || 0);
-
-  let previewSeconds = state.remaining || state.seconds || 0;
-  if (startedAt > 0) {
-    if (timerMode === 'countdown') {
-      previewSeconds = Math.max(0, Math.ceil(((startedAt + (state.seconds * 1000) + skewMs) - clientNow) / 1000));
-    } else {
-      previewSeconds = Math.max(0, Math.floor((clientNow - (startedAt + skewMs)) / 1000));
-    }
-  }
-
-  startPreviewCountdown(previewSeconds, state.mode);
+  startPreviewCountdown(state.seconds ?? 0, state.mode, state);
   timerLive = true;
   updateLiveVisuals();
+}
+window.electronAPI?.on?.('timer-state-sync', (state) => {
+  if (!_ignoreNextSync) syncTimerState(state);
+});
+window.electronAPI?.on?.('timer-visibility', syncTimerVisibility);
+
+window.electronAPI?.on?.('timer-flash-speed', (data) => {
+  document.documentElement.style.setProperty('--preview-blink-speed', AnchorCastTimer.flashSpeed(data?.speed) + 's');
 });
 
 // Listen for timer stopped from main
-window.electronAPI?.on?.('timer-stopped', () => {
-  timerLive = false;
-  stopPreviewCountdown();
-  updateLiveVisuals();
-});
+window.electronAPI?.on?.('timer-stopped', () => syncTimerState({ running: false }));
 
 window.electronAPI?.on?.('timer-scale-sync', (data) => {
   if (!data) return;

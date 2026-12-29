@@ -30,9 +30,9 @@ warnings.filterwarnings('ignore', message='.*HF_TOKEN.*')
 
 # ── Python version gate ────────────────────────────────────────────────────────
 vi = sys.version_info
-if not (vi.major == 3 and 8 <= vi.minor <= 13):
+if not (vi.major == 3 and vi.minor >= 9):
     print(f'[Whisper] ERROR: Python {vi.major}.{vi.minor} not supported.', flush=True)
-    print('[Whisper] faster-whisper requires Python 3.8–3.12', flush=True)
+    print('[Whisper] faster-whisper requires Python 3.9 or newer; Python 3.12 is recommended for setup.', flush=True)
     sys.exit(1)
 
 import json, argparse, io, re, threading, time
@@ -45,19 +45,17 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--model',           default='small.en')
 parser.add_argument('--port',            type=int, default=7777)
 parser.add_argument('--device',          default='auto')
+parser.add_argument('--secret',          default=None,
+                    help='Shared secret required in X-Whisper-Secret header for auth')
 parser.add_argument('--model_cache_dir', default=None,
                     help='Directory to store Whisper models (default: HuggingFace cache)')
-# [SEC-F8] Shared secret: main.js passes --secret <hex> at startup;
-# all /transcribe and /reinforce requests must include X-Whisper-Secret header.
-parser.add_argument('--secret',          default='',
-                    help='Shared secret for request authentication (hex string)')
+parser.add_argument('--local-files-only', action='store_true',
+                    help='Load an installed model without starting a network download')
 args = parser.parse_args()
 
-# [SEC-F8] Secret enforcement
-WHISPER_SECRET = args.secret or os.environ.get('WHISPER_SECRET', '')
-
-# [SEC-F9] Max audio payload (10 MB)
-MAX_AUDIO_BYTES = 10 * 1024 * 1024
+# Shared secret for request authentication (F8 security). If set, every request
+# to /transcribe and /reinforce must include header X-Whisper-Secret: <secret>.
+WHISPER_SECRET = args.secret or None
 
 IS_EN_MODEL  = args.model.endswith('.en')
 IS_SMALL_UP  = any(x in args.model for x in ('small', 'medium', 'large'))
@@ -76,10 +74,12 @@ try:
 
     # int8 on CPU is fastest with negligible quality loss for small/base
     # float16 on CUDA for best GPU throughput
-    compute = 'float16' if device == 'cuda' else 'int8'
+    import ctranslate2
+    supported_compute = ctranslate2.get_supported_compute_types(device)
+    compute = 'float16' if device == 'cuda' and 'float16' in supported_compute else ('int8' if 'int8' in supported_compute else 'float32')
 
     # Use app-specific model directory if provided, otherwise HuggingFace default cache
-    model_kwargs = dict(device=device, compute_type=compute)
+    model_kwargs = dict(device=device, compute_type=compute, local_files_only=args.local_files_only)
     if args.model_cache_dir:
         import os
         os.makedirs(args.model_cache_dir, exist_ok=True)
@@ -106,6 +106,11 @@ except Exception as e:
 CONTEXT_WINDOW  = deque(maxlen=8)   # last ~24s of sermon
 CONTEXT_LOCK    = threading.Lock()
 
+# Cross-chunk repeat suppression — Whisper sometimes loops the same phrase
+# across consecutive chunks when audio is unclear ("Pause be at a point...").
+# We remember the last few emitted transcripts and drop near-identical repeats.
+RECENT_EMITTED  = deque(maxlen=4)
+
 # ── Reinforcement layer ────────────────────────────────────────────────────────
 # When the detection engine identifies a verse, that verse text is injected here.
 # It primes Whisper to recognise the same passage vocabulary in subsequent chunks,
@@ -116,10 +121,22 @@ REINFORCE_LOCK  = threading.Lock()
 REINFORCE_TTL   = 0           # Unix timestamp when reinforcement expires (30s)
 
 def set_reinforcement(text: str, ttl_seconds: int = 30):
-    """Set a verse/phrase as high-priority context for the next Whisper chunks."""
+    """Set a verse/phrase as high-priority context for the next Whisper chunks.
+
+    IMPORTANT: strip any leading "Book Chapter:Verse." reference. Whisper echoes
+    initial_prompt content into its output, so a leading reference like
+    "Exodus 6:2." would leak into the transcript and be re-detected as a false
+    verse. We keep only the verse WORDS, which is what actually biases decoding.
+    """
     global REINFORCE_TEXT, REINFORCE_TTL
+    cleaned = text.strip()
+    # Remove a leading "Book 1:1." / "1 John 2:3 -" style reference prefix
+    cleaned = re.sub(
+        r'^\s*(?:\d\s?)?[A-Z][a-zA-Z]+(?:\s[A-Za-z]+)?\s+\d+[:.]\d+[.\s\-]*',
+        '', cleaned
+    )
     with REINFORCE_LOCK:
-        REINFORCE_TEXT = text.strip()
+        REINFORCE_TEXT = cleaned.strip()
         REINFORCE_TTL  = time.time() + ttl_seconds
 
 def get_reinforcement() -> str:
@@ -167,8 +184,12 @@ def build_initial_prompt() -> str:
     # so this biases decoding toward the exact vocabulary of the active passage.
     reinforce = get_reinforcement()
     if reinforce:
-        # Trim to 180 chars — enough to bias without overloading the prompt
-        parts.append(reinforce[:180])
+        # Trim to ~12 words / 120 chars — enough to prime Whisper toward the
+        # passage vocabulary without injecting so much that Whisper echoes
+        # entire phrases that overlap OTHER verses (causing false detections).
+        words = reinforce.split()[:12]
+        snippet = ' '.join(words)[:120]
+        parts.append(snippet)
 
     recent = get_recent_context()
     if recent:
@@ -194,7 +215,7 @@ def build_initial_prompt() -> str:
 def _transcribe_params():
     return dict(
         language         = None if IS_EN_MODEL else 'en',
-        beam_size        = 5,
+        beam_size        = 5,       # 5 is optimal accuracy for small.en; dropping to 3 degraded transcription badly
         best_of          = 1,       # irrelevant at temp=0, keep low to save memory
         patience         = 1.0,
         temperature      = 0.0,
@@ -683,6 +704,28 @@ def _fix_repetitions(text: str) -> str:
     out = re.sub(r'\b(\w{3,})[,. ]+\1\b', r'\1', out, flags=re.I)
     return re.sub(r'\s+', ' ', out).strip()
 
+# Cross-chunk repeat check — returns True if this text is a near-duplicate
+# of something emitted in the last few chunks (Whisper hallucination loop).
+def _is_recent_repeat(text: str) -> bool:
+    norm = re.sub(r'[^a-z0-9 ]', '', text.lower()).strip()
+    if len(norm) < 6:
+        return False
+    for prev in RECENT_EMITTED:
+        if norm == prev:
+            return True
+        # High word-overlap + similar length = a loop repeat
+        a = set(norm.split()); b = set(prev.split())
+        if a and b:
+            overlap = len(a & b) / max(len(a), len(b))
+            if overlap > 0.85 and abs(len(norm) - len(prev)) < 10:
+                return True
+    return False
+
+def _remember_emitted(text: str):
+    norm = re.sub(r'[^a-z0-9 ]', '', text.lower()).strip()
+    if norm:
+        RECENT_EMITTED.append(norm)
+
 # 5. Context dedup — strip phrases already emitted in the last few chunks
 def _dedup_context(text: str) -> str:
     """Strip overlap at the START of text that matches the END of recent context.
@@ -738,29 +781,39 @@ _lock = threading.Lock()
 class WhisperHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *a): pass  # suppress request logs
 
+    def _check_secret(self):
+        """Return True if request is authorized. If a secret is configured,
+        the request must carry a matching X-Whisper-Secret header."""
+        if not WHISPER_SECRET:
+            return True  # no secret configured → allow (back-compat)
+        provided = self.headers.get('X-Whisper-Secret', '')
+        # constant-time-ish comparison
+        if len(provided) != len(WHISPER_SECRET):
+            return False
+        result = 0
+        for a, b in zip(provided, WHISPER_SECRET):
+            result |= ord(a) ^ ord(b)
+        return result == 0
+
     def do_GET(self):
         if self.path == '/health':
-            self._json(200, {'status': 'ok', 'model': args.model, 'device': device})
+            if not self._check_secret():
+                self._json(401, {'error': 'unauthorized'})
+                return
+            self._json(200, {'status': 'ok', 'model': args.model, 'device': device,
+                             'authenticated': bool(WHISPER_SECRET)})
         else:
             self._json(404, {'error': 'not found'})
 
-    def _check_secret(self):
-        """[SEC-F8] Verify X-Whisper-Secret header when a secret is configured."""
-        if not WHISPER_SECRET:
-            return True  # dev mode — no secret set
-        return self.headers.get('X-Whisper-Secret', '') == WHISPER_SECRET
-
     def do_POST(self):
-        # [SEC-F8] Authenticate every POST request
+        # Authentication gate for state-changing / compute endpoints
         if not self._check_secret():
-            self._json(401, {'error': 'unauthorized'}); return
+            self._json(401, {'error': 'unauthorized'})
+            return
 
         # /reinforce — receive detected verse text from the app for context priming
         if self.path == '/reinforce':
             length = int(self.headers.get('Content-Length', 0))
-            # [SEC-F9] Reject oversized reinforce payloads
-            if length > 4096:
-                self._json(413, {'error': 'payload too large'}); return
             if length:
                 body = self.rfile.read(length)
                 try:
@@ -769,7 +822,12 @@ class WhisperHandler(BaseHTTPRequestHandler):
                     ttl  = int(data.get('ttl', 30))
                     if text:
                         set_reinforcement(text, ttl)
-                        add_to_context(text)  # also add to rolling context
+                        # IMPORTANT: do NOT add reinforced verse text to the rolling
+                        # context window. The context window feeds build_initial_prompt(),
+                        # and injecting verse text there makes Whisper echo OTHER verses
+                        # that share phrases (e.g. "in time past" → 1 Peter 2:10, Acts 2:16),
+                        # which then get falsely detected. Reinforcement biases decoding
+                        # via set_reinforcement() only; context = real speech only.
                         print(f'[Whisper] Reinforcement set: "{text[:60]}"', flush=True)
                         self._json(200, {'ok': True})
                         return
@@ -785,43 +843,39 @@ class WhisperHandler(BaseHTTPRequestHandler):
         if not length:
             self._json(400, {'error': 'no audio data'}); return
 
-        # [SEC-F9] Reject payloads over 10 MB — prevents memory exhaustion
-        if length > MAX_AUDIO_BYTES:
-            self._json(413, {'error': f'audio too large (max {MAX_AUDIO_BYTES // 1048576} MB)'}); return
-
         audio_data = self.rfile.read(length)
         transcript  = ''
 
-        # [SEC-F9] Lock already acquired with timeout above — run transcription
         try:
-            buf  = io.BytesIO(audio_data)
-            params = _transcribe_params()
-            segments, _info = model.transcribe(buf, **params)
+            with _lock:
+                buf  = io.BytesIO(audio_data)
+                params = _transcribe_params()
+                segments, _info = model.transcribe(buf, **params)
 
-            # Collect high-quality segments only
-            parts = []
-            for seg in segments:
-                t = seg.text.strip()
-                if t and _good_segment(seg):
-                    parts.append(t)
+                # Collect high-quality segments only
+                parts = []
+                for seg in segments:
+                    t = seg.text.strip()
+                    if t and _good_segment(seg):
+                        parts.append(t)
 
-            raw = ' '.join(parts).strip()
-            if raw:
-                transcript = process_transcript(raw)
-                transcript = _dedup_context(transcript)
-                if transcript and len(transcript) > 8:
-                    add_to_context(transcript)
+                raw = ' '.join(parts).strip()
+                if raw:
+                    transcript = process_transcript(raw)
+                    transcript = _dedup_context(transcript)
+                    # Drop Whisper hallucination loops that repeat across chunks
+                    if transcript and _is_recent_repeat(transcript):
+                        transcript = ''
+                    if transcript and len(transcript) > 8:
+                        add_to_context(transcript)
+                        _remember_emitted(transcript)
 
         except Exception as e:
             print(f'[Whisper] Transcription error: {e}', flush=True)
             try:
-                _lock.release()
                 self._json(500, {'error': str(e)}); return
             except OSError:
                 return
-        finally:
-            try: _lock.release()
-            except RuntimeError: pass  # already released in except block
 
         if transcript:
             print(f'[Whisper] "{transcript[:100]}"', flush=True)

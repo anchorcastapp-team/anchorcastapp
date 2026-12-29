@@ -9,7 +9,9 @@
              style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
              connect-src 'self';">
   <title>AnchorCast Bible Manager</title>
-  <script src="js/electron-shim.js"></script>
+  <script src="js/electron-shim.js">
+function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+</script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="css/app.css">
@@ -218,7 +220,7 @@
       <div class="preview-thumb" id="sidebarPreview">
         <div style="font-size:9px;color:var(--dim);text-align:center;padding:8px">Live preview</div>
       </div>
-      <div class="preview-label" id="versionInfo">AnchorCast v1.2.0</div>
+      <div class="preview-label" id="versionInfo">AnchorCast v1.9.0</div>
     </div>
   </div>
 
@@ -605,7 +607,7 @@
 
 <!-- Bottom bar -->
 <div class="bottom-bar">
-  <div class="version" id="versionInfo">AnchorCast v1.2.0</div>
+  <div class="version" id="versionInfo">AnchorCast v1.9.0</div>
   <div class="bottom-sp"></div>
   <button class="btn-cancel" onclick="closeManager()">Cancel</button>
   <button class="btn-save" onclick="closeManager()">Done</button>
@@ -789,12 +791,12 @@ async function processFile(file) {
     if (window.electronAPI?.importTranslation) {
       const r = await window.electronAPI.importTranslation({ abbrev, data });
       if (r?.ok || r?.success) {
-        status.innerHTML = `<div class="status-msg msg-ok">✓ ${abbrev} imported successfully</div>`;
+        status.innerHTML = `<div class="status-msg msg-ok">✓ ${escH(abbrev)} imported successfully</div>`;
         await loadBvmGrid();
       } else throw new Error(r?.error || 'Import failed');
     }
   } catch(e) {
-    status.innerHTML = `<div class="status-msg msg-err">⚠ ${e.message}</div>`;
+    status.innerHTML = `<div class="status-msg msg-err">⚠ ${escH(e.message)}</div>`;
   }
 }
 
@@ -809,12 +811,12 @@ async function importCustom() {
     if (window.electronAPI?.importTranslation) {
       const r = await window.electronAPI.importTranslation({ abbrev, data });
       if (r?.ok || r?.success) {
-        status.innerHTML = `<div class="status-msg msg-ok">✓ ${abbrev} imported successfully</div>`;
+        status.innerHTML = `<div class="status-msg msg-ok">✓ ${escH(abbrev)} imported successfully</div>`;
         await loadBvmGrid();
       } else throw new Error(r?.error || 'Import failed');
     }
   } catch(e) {
-    status.innerHTML = `<div class="status-msg msg-err">⚠ ${e.message}</div>`;
+    status.innerHTML = `<div class="status-msg msg-err">⚠ ${escH(e.message)}</div>`;
   }
 }
 

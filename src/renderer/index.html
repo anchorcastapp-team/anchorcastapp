@@ -2,6 +2,25 @@
 <html lang="en" style="background:#08101d">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self' http://127.0.0.1:* http://localhost:*;
+    script-src 'self' 'unsafe-inline';
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+    font-src 'self' https://fonts.gstatic.com data:;
+    img-src 'self' file: data: blob: http://127.0.0.1:* https:;
+    media-src 'self' blob: data: http://127.0.0.1:* file:;
+    connect-src 'self'
+      http://127.0.0.1:*
+      https://api.deepgram.com
+      wss://api.deepgram.com
+      wss://*.deepgram.com
+      https://api.openai.com
+      https://api.anthropic.com
+      https://lrclib.net
+      https://api.genius.com
+      https://genius.com;
+    worker-src 'self' blob:;
+  ">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AnchorCast</title>
   <style>
@@ -41,6 +60,18 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/anchorcast-theme.css">
   <script src="js/electron-shim.js"></script>
+  <!-- Inject platform class early to prevent web menubar flash on Windows -->
+  <script>
+    (function(){
+      try {
+        var p = window.electronAPI?.platform || '';
+        if (!p && typeof process !== 'undefined') p = process.platform || '';
+        if (p === 'darwin') document.documentElement.classList.add('platform-mac');
+        else if (p === 'win32') document.documentElement.classList.add('platform-win');
+        else if (p === 'linux') document.documentElement.classList.add('platform-linux');
+      } catch(e) {}
+    })();
+  </script>
   <style>
     /* ── Mac traffic light spacing fix ──────────────────────────────────
        On macOS hiddenInset titlebar, traffic lights sit at x:16 y:12
@@ -77,6 +108,11 @@
       body.platform-mac .brand > div:last-child { display: none; }
       body.platform-mac .web-menubar { display: none; }
     }
+    /* Hide web menubar on Windows and Linux — use native menu bar instead */
+    body.platform-win .web-menubar,
+    html.platform-win .web-menubar { display: none !important; }
+    body.platform-linux .web-menubar,
+    html.platform-linux .web-menubar { display: none !important; }
     /* Go Live button — always visible, shrink gracefully */
     body.platform-mac .go-live-btn {
       flex-shrink: 0;
@@ -92,6 +128,8 @@
       display: none;
     }
   </style>
+  <link rel="stylesheet" href="css/sermon-audio.css">
+  <link rel="stylesheet" href="css/recording-branding.css">
 </head>
 <body style="background:#08101d">
 <div id="app">
@@ -153,8 +191,8 @@
           <div class="web-menu-item" onclick="wmAction('countdown-timer')">Countdown Timer</div>
           <div class="web-menu-item" onclick="wmAction('alerts')">Alerts</div>
           <div class="web-menu-sep"></div>
-          <div class="web-menu-item" onclick="wmAction('remote-url')">Remote Control URL…</div>
-          <div class="web-menu-item" onclick="wmAction('external-output')">External Output…</div>
+          <div class="web-menu-item" data-registration-feature="remote" onclick="wmAction('remote-url')">Remote Control URL…</div>
+          <div class="web-menu-item" data-registration-feature="ndi" onclick="wmAction('external-output')">External Output…</div>
         </div>
       </div>
       <div class="web-menu" data-menu="display">
@@ -226,7 +264,7 @@
       <button class="tb-btn" id="historyBtn" title="Sermon History (Cmd+H)">📝 History</button>
       <button class="tb-btn" id="themeBtn" title="Theme Designer (Cmd+T)">🎨 Themes</button>
       <button class="tb-btn" id="songsBtn" title="Song Manager">🎵 Songs</button>
-      <button class="tb-btn" id="remoteBtn" title="Remote Control URL">📱 Remote</button>
+      <button class="tb-btn" id="remoteBtn" data-registration-feature="remote" title="Remote Control URL">📱 Remote</button>
       <button class="tb-btn" id="countdownTbBtn" title="Timer">⏱ Timer</button>
       <button class="tb-btn" id="alertsTbBtn" title="Alerts" style="position:relative">🔔 Alerts</button>
     </div>
@@ -275,6 +313,7 @@
         </div>
         <div class="transcript-footer">
           <button class="btn-record transcript-footer__record" id="recordBtn">▶ Start Transcript</button>
+          <button class="btn-sm sermon-audio-launch" id="sermonAudioBtn" type="button" title="Record the microphone to MP3 independently of transcription">● Record Audio</button>
           <div class="transcript-footer__grid">
             <button class="btn-sm" id="audioUploadBtn" title="Transcribe an audio file">🎵 File</button>
             <input type="file" id="audioFileInput" accept="audio/*,video/*" style="display:none">
@@ -619,8 +658,9 @@
              oncontextmenu="showPresContextMenu(event)">
 
           <!-- Search bar -->
-          <div class="search-bar" style="gap:6px;flex-shrink:0">
-            <input class="search-input" id="presSearchInput" placeholder="Search presentations…" autocomplete="off" spellcheck="false">
+          <div class="search-bar" style="gap:6px;flex-shrink:0;flex-wrap:wrap">
+            <input class="search-input" id="presSearchInput" style="min-width:140px;flex:1 1 140px" placeholder="Search presentations…" autocomplete="off" spellcheck="false">
+            <button class="btn-sm" id="presNewBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px" title="Create a presentation">+ New</button>
             <button class="btn-sm" id="presImportBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">+ Import</button>
             <button class="btn-sm" id="presAddScheduleBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">+ Schedule</button>
           </div>
@@ -750,6 +790,13 @@
               onclick="startProjectionTimer()">▶ Start</button>
             <button class="btn-sm" id="timerInlineStopBtn" style="font-size:10px;padding:3px 9px" onclick="stopProjectionTimer()">⏹ Stop</button>
           </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:2px 10px 8px;flex-wrap:wrap">
+            <button type="button" class="btn-sm" id="timerInlineVisibilityBtn" disabled
+              aria-describedby="timerInlineProjectionStatus" onclick="toggleProjectionTimerVisibility()"
+              style="font-size:11px;padding:6px 10px">Hide on Projection</button>
+            <span id="timerInlineReadout" aria-label="Operator timer" style="font-variant-numeric:tabular-nums;font-size:13px;font-weight:700">00:00</span>
+            <span id="timerInlineProjectionStatus" role="status" aria-live="polite" style="font-size:10px;color:var(--text-sub)">Start a timer to control its visibility.</span>
+          </div>
         </div>
 
 
@@ -841,10 +888,12 @@
           <div class="panel-title">🤖 AI Detections</div>
           <div class="panel-actions">
             <button class="link-btn" id="reviewDetectionsBtn">📝 Review</button>
-            <button class="link-btn" id="clearDetectionsBtn">✕ Clear all</button>
+            <button class="link-btn" id="detectionDiagnosticsBtn" title="Export detection decisions and Bible availability (no API keys)">Debug log</button>
+            <button class="link-btn" id="clearDetectionsBtn" title="Clear this panel only; keep this transcript’s detection history">✕ Clear panel</button>
           </div>
         </div>
         <div class="panel-body" id="detectionsBody">
+          <div id="detectionPendingStatus" class="det-pending-status" role="status" aria-live="polite" hidden></div>
           <div class="empty-state" id="detectionsEmpty">
             <span class="empty-icon">🔮</span>
             Detected verses appear here<br>automatically as the sermon<br>is transcribed.
@@ -921,6 +970,13 @@
           <button class="btn-sm" id="timerPosTop" onclick="setTimerPosition('top')" title="Top" style="flex:1;font-size:11px;padding:5px 8px;border-radius:0;border:none;border-left:1px solid var(--border-lit);border-right:1px solid var(--border-lit)">Top</button>
           <button class="btn-sm" id="timerPosEdge" onclick="setTimerPosition('edge')" title="Top-right corner" style="flex:1;font-size:11px;padding:5px 8px;border-radius:0;border:none">Edge</button>
         </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px">
+        <button type="button" class="btn-sm" id="timerModalVisibilityBtn" disabled
+          aria-describedby="timerModalProjectionStatus" onclick="toggleProjectionTimerVisibility()"
+          style="font-size:12px;padding:8px 12px">Hide on Projection</button>
+        <span id="timerModalReadout" aria-label="Operator timer" style="font-variant-numeric:tabular-nums;font-size:16px;font-weight:700">00:00</span>
+        <span id="timerModalProjectionStatus" role="status" aria-live="polite" style="font-size:11px;color:var(--text-sub);width:100%">Start a timer to control its visibility.</span>
       </div>
     </div>
     <div class="modal-footer">
@@ -1175,7 +1231,7 @@
           <div style="font-size:11px;color:var(--text-dim);margin-top:2px" id="ndiMethodLabel">Click Start to broadcast to OBS or vMix</div>
         </div>
         <div style="display:flex;gap:8px">
-          <button class="btn-save" id="ndiStartBtn" style="padding:7px 16px">▶ Start</button>
+          <button class="btn-save" id="ndiStartBtn" data-registration-feature="ndi" style="padding:7px 16px">▶ Start</button>
           <button class="btn-cancel" id="ndiStopBtn" style="display:none;padding:7px 16px">⏹ Stop</button>
         </div>
       </div>
@@ -1360,6 +1416,10 @@
 
 <!-- ── SCRIPTS ────────────────────────────────────────────────────────── -->
 <script src="js/bible.js"></script>
+<script src="js/scripture-references.js"></script>
+<script src="js/detection-policy.js"></script>
+<script src="js/detection-groups.js"></script>
+<script src="js/auto-scripture.js"></script>
 <script src="js/ai-detection.js"></script>
 <script src="js/transcript-memory.js"></script>
 <div class="modal-overlay" id="alertsOverlay">
@@ -1398,7 +1458,14 @@
   </div>
 </div>
 
+<script src="js/feature-registration.js"></script>
+<script src="js/timer-utils.js"></script>
+<script src="js/presentation-data.js"></script>
+<script src="js/whisper-setup-ui.js"></script>
 <script src="js/app.js"></script>
+<script src="js/sermon-audio.js"></script>
+<script src="js/recording-branding-ui.js"></script>
+<script src="js/sermon-audio-ui.js"></script>
 <!-- ── CONTEXT MENU (right-click on presentation library) ─────────────── -->
 <div id="presContextMenu" style="display:none;position:fixed;z-index:800;
   background:var(--panel);border:1px solid var(--border-lit);border-radius:6px;
@@ -1902,7 +1969,11 @@
     const isMac = (typeof window !== 'undefined' && window.electronAPI?.platform === 'darwin')
       || (typeof process !== 'undefined' && process.platform === 'darwin')
       || navigator.userAgent.toLowerCase().includes('mac');
+    const isWin = (typeof window !== 'undefined' && window.electronAPI?.platform === 'win32')
+      || (typeof process !== 'undefined' && process.platform === 'win32')
+      || navigator.userAgent.toLowerCase().includes('windows');
     if (isMac) document.body.classList.add('platform-mac');
+    if (isWin) document.body.classList.add('platform-win');
   } catch(e) {}
 })();
 </script>

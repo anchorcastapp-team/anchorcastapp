@@ -1,0 +1,138 @@
+{
+  "revision": "presentations-persistence-v1.9.0-clean-r2",
+  "appVersion": "1.9.0",
+  "manualHookRequired": false,
+  "files": {
+    "CHANGELOG.md": {
+      "sha256": "d7eec96cd838d71e3215a04df51da463aa84bb173135b6870fb48cf9495614c3",
+      "text": true
+    },
+    "RELEASE_NOTE_v1.9.0.md": {
+      "sha256": "f0c91518cc32def4b810f1871f02ef2b4bb0807f3fce1d1c959f3f2b6220ffdd",
+      "text": true
+    },
+    "scripts/check-pdf-renderer-build.cjs": {
+      "sha256": "bbccb250490899283b77197c365d77c1973b36c339eec8a3b18cdf6b3ab29938",
+      "text": true
+    },
+    "scripts/fixtures/presentations/picture.png": {
+      "sha256": "ae6e46b96c4503c3570d1fa7a2eabee55cb903d29e81cee7f9fabd8b1cea4297",
+      "text": false
+    },
+    "scripts/fixtures/presentations/restart-test.pdf": {
+      "sha256": "49156d4b126bf2b7470f4c77f372d15b7ea24253ef81410e9706a2dbdc6545c1",
+      "text": false
+    },
+    "scripts/fixtures/presentations/restart-test.pptx": {
+      "sha256": "79b389aa33e1e73662880aecbfda6856a1a5dd87056e8dbaf65f7a9d42373a8f",
+      "text": false
+    },
+    "scripts/pdf-renderer-ui-test-server.cjs": {
+      "sha256": "64d546af3534c9d91a0266e1d60221a7c47fc9ea001937024244015be2421c6e",
+      "text": true
+    },
+    "scripts/prepare-pdf-renderer.cjs": {
+      "sha256": "6c9a52f1bfef9b5f6e19fe31728051ea992db437f8c91c5e8c6313703f2d1cea",
+      "text": true
+    },
+    "scripts/presentation-test-rpc.cjs": {
+      "sha256": "2ea91678a3cb3f97dece77299aa348ed43bff0dde66efec1b7674eb12b3f03a0",
+      "text": true
+    },
+    "scripts/smoke-pdf-renderer-electron.cjs": {
+      "sha256": "94e316b0d61f07c41294f235c91b40a3c9053d4669c87a03ef448f9102a85367",
+      "text": true
+    },
+    "scripts/test-bundled-pdf.cjs": {
+      "sha256": "52b7f6256107886d8afbb33af4de796459ed326a7e5e49e3e5694834ad2a26af",
+      "text": true
+    },
+    "scripts/test-pdf-fix-verifiers.cjs": {
+      "sha256": "3d531dbc90099cb100bf1ecd47ba96ac3a9343ce6eb9f92b9ba098dbf77fb70e",
+      "text": true
+    },
+    "scripts/test-pdf-renderer-lifecycle.cjs": {
+      "sha256": "4b67aab78101ead2302b8c4b8874be80b48dd5d500808cf2e984a85d1622b56a",
+      "text": true
+    },
+    "scripts/test-pdf-renderer-ui.py": {
+      "sha256": "a037b0a72dcde3dc00b9f614cbeee333aee41f5e3b2e7d256d0817daf63be897",
+      "text": true
+    },
+    "scripts/test-presentation-persistence-ui.py": {
+      "sha256": "61f2d96249cd848bcfe32f84b8560aaef8e911b70ed8e40d474599d0029447a5",
+      "text": true
+    },
+    "scripts/test-presentation-persistence.cjs": {
+      "sha256": "e3987fa631d8b6329e1b7f4e8c18d24191b1e273807714894e324b4bbadb9c56",
+      "text": true
+    },
+    "scripts/verify-pdf-renderer.cjs": {
+      "sha256": "0350cec456bf5f65ca8006e825c0fafaf4d05a6748f709dd3713a4cad384fee3",
+      "text": true
+    },
+    "scripts/verify-presentations.cjs": {
+      "sha256": "1d8d09aef4fe59ab5f21d88af7f8964b7c0fdd2bb89b0d4ae8e17cc78bde1343",
+      "text": true
+    },
+    "src/pdf-renderer/index.html": {
+      "sha256": "08a82de4c555d022825d004cd680f40d1027fd0e21bf277563ce09463c6711b2",
+      "text": true
+    },
+    "src/pdf-renderer/render.mjs": {
+      "sha256": "dd3e56628d558144b87d795b4b35bbdfd52c9637eb4239c9acb87b9d39e74e6b",
+      "text": true
+    },
+    "src/pdf-renderer/style.css": {
+      "sha256": "ef09167e03def979b327fae5a9d46664087bd8183a6ced847cf2c0e0bb206c98",
+      "text": true
+    },
+    "src/pptx_to_png.py": {
+      "sha256": "57c8fe3c78eb1a2d94e306412364ec75687626274abc1da32451ca0df3b6a107",
+      "text": true
+    },
+    "src/presentation-import.js": {
+      "sha256": "c508a0de86c0ecfeef4f858a1e5d5ab5525e0a67a88430cdb3c21bd5ebd38913",
+      "text": true
+    },
+    "src/presentation-library.js": {
+      "sha256": "5b039198cd68cf447c2efe8a2bf27ba3c343222556e1d23d938bf603d24ff371",
+      "text": true
+    },
+    "src/presentation-pdf.js": {
+      "sha256": "aa2bbe4dcf0b59602fd071bb9d1ab4cb2a49936382844ad74dba256544a74c0d",
+      "text": true
+    },
+    "src/renderer/index.html": {
+      "sha256": "9bd881344c7fe91f9389ceac9d4db5a854756db7fc4971e12620c83ec7766970",
+      "text": true
+    },
+    "src/renderer/js/app.js": {
+      "sha256": "c7a971949d820728b140f224116fad1e2ec478dd46a12ef78c6bc247ea0b6807",
+      "text": true
+    },
+    "src/renderer/js/presentation-data.js": {
+      "sha256": "e60c9d123a488449cd1dabddee3b60691f76ceaddb23b6d0743e6f159c3933a7",
+      "text": true
+    },
+    "src/renderer/presentation-editor.html": {
+      "sha256": "33b9efc19dc1efd7f78fb753970fbdd6a7d5f3f523a0a698f48e645f2a2f39f9",
+      "text": true
+    }
+  },
+  "pythonDiscoveryRevision": "presentation-python-path-r2",
+  "baseRelease": "1.8.1",
+  "documentationRevision": "release-documents-v1.9.0",
+  "pdfRendererRevision": "bundled-pdf-v1.8.2-r2",
+  "pdfRendererDependency": {
+    "name": "pdfjs-dist",
+    "version": "6.5.438",
+    "stage": "assets/pdfjs",
+    "providedInThisZip": true
+  },
+  "verificationScope": "Current presentation/PDF source and tools in the clean 1.9.0 project; no historical patch instructions are required.",
+  "maintenanceRevision": "registration-whisper-detection-v1.8.2-r2-gmail",
+  "releaseStatus": "unreleased",
+  "revisionNote": "App release metadata is 1.9.0; PDF and maintenance implementation revision identifiers retain their original unreleased development labels.",
+  "hookInstalledInSource": true
+}

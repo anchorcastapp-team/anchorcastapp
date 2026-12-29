@@ -1,0 +1,16 @@
+{
+  "introText": "God’s plan for you is that you are sustained by His word. That is why, at The Redeemed Christian Church of God, Lighthouse Fremont, we are committed to preaching and teaching the word of God in a way that is clear, easy to understand, and speaks to your needs. As the word comes through His anointed vessel, let your heart open to the new thing it brings.",
+  "outroText": "We hope you met God through this message. He is not done with you yet. If you would like to know more about Him, or you have questions from today’s message or anything else, please call us on [phone number]. You can also email us at [email address], or follow us on [platform] @[handle].",
+  "phone": "",
+  "email": "",
+  "platform": "",
+  "handle": "",
+  "voice": "onyx",
+  "speed": 0.92,
+  "instructions": "Use a formal, warm male narration style with a calm lower register, clear diction and measured phrasing. Speak naturally and respectfully for a church sermon introduction or closing. Do not imitate any real person. Read the supplied text exactly, including its AI narration disclosure. Do not add music, sound effects, words or commentary. Read phone numbers slowly in distinct digits and pronounce email addresses clearly.",
+  "music": "warm",
+  "musicVolume": 18,
+  "leadSeconds": 1,
+  "tailSeconds": 1.5,
+  "gapSeconds": 0.4
+}

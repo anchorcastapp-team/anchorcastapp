@@ -2,12 +2,27 @@
   "appId": "com.anchorcast.timer",
   "productName": "AnchorCast Timer",
   "copyright": "Copyright 2026 AnchorCast",
+  "asar": true,
   "files": [
     "src/timer-main.js",
     "src/preload.js",
     "src/renderer/countdown-window.html",
     "src/renderer/projection.html",
-    "assets/**/*"
+    "src/renderer/js/timer-utils.js",
+    "assets/**/*",
+    "!registration-service{,/**}",
+    "!admin-dashboard{,/**}",
+    "!**/registration-service.env",
+    "!**/admin-dashboard.env",
+    "!**/registration-private-key.pem",
+    "!**/.env",
+    "!**/.env.*",
+    "!**/*.p12",
+    "!**/*.pfx",
+    "!**/*.key",
+    "!**/*_old.*",
+    "!**/*.old.*",
+    "!**/*.bak"
   ],
   "extraResources": [],
   "win": {

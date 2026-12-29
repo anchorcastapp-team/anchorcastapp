@@ -23,28 +23,51 @@ if (process.argv.includes('--timer')) {
   module.exports = require('./timer-main.js');
 } else {
 const crypto=require('crypto');
+const TimerUtils = require('./renderer/js/timer-utils');
 // BUG-A FIX: fs/http/https/spawn required here — BEFORE loadRegistration() at line 49 which uses fs
 const fs=require('fs');
 const http=require('http');
 const https=require('https');
+const AdmZip=require('adm-zip');
 const {spawn,spawnSync,execFileSync}=require('child_process');
+const { createWhisperSetup, isModelInstalled: whisperModelFilesInstalled, runtimeEnvironment: whisperRuntimeEnvironment } = require('./whisper-setup');
+
+// BEGIN ANCHORCAST SERMON AUDIO BRIDGE v1
+const sermonAudioService = require('./sermon-audio-recorder').install({
+  app, ipcMain, dialog, shell, powerSaveBlocker,
+  systemPreferences: require('electron').systemPreferences,
+  getMainWindow: () => mainWindow,
+  getRendererPort: () => rendererPort,
+});
+// END ANCHORCAST SERMON AUDIO BRIDGE v1
+
+// BEGIN ANCHORCAST RECORDING BRANDING v8
+const recordingBrandingService = require('./recording-branding-bridge').install({
+  app, ipcMain, dialog, shell, powerSaveBlocker,
+  recordings: sermonAudioService,
+  getMainWindow: () => mainWindow,
+  getSettingsWindow: () => settingsWindow,
+  getRendererPort: () => rendererPort,
+  getSettings: () => loadSettings(),
+  openRecordingSettings: () => {
+    const win = createSettingsWindow('audio');
+    const showRecording = () => { if (!win.isDestroyed()) win.webContents.send('audio-branding:open-recording'); };
+    if (win.webContents.isLoading()) win.webContents.once('did-finish-load', showRecording);
+    else showRecording();
+  },
+});
+// END ANCHORCAST RECORDING BRANDING v8
+
 
 
 // ─── REGISTRATION SYSTEM ─────────────────────────────────────────────────────
-// Free & open source — registration identifies users for support
-// Flow: first launch → registration form → email with magic link → auto-activate
-// Token = HMAC-SHA256(secret, email + '|' + hwId) — server-free, unforgeable
-
-const REG_SECRET   = 'anchorcast-registration-2025-hmac-token';
-const REG_FILE     = path.join(app.getPath('userData'), 'registration.json');
-
-// Gmail SMTP config
-const SMTP_HOST    = 'smtp.gmail.com';
-const SMTP_PORT    = 587;
-const SMTP_USER    = 'REPLACE_WITH_APP_EMAIL_ADDRESS';
-const SMTP_PASS    = 'REPLACE_WITH_APP_PASSWORD';  // Gmail App Password (16 chars)
-const FROM_EMAIL   = 'donotreply@anchorcastapp.com';
+// Free registration remains required for the existing gated features.
+// New certificates are signed by the HTTPS service. Legacy tokens are accepted
+// for compatibility; their historic public HMAC constant is not a mail secret.
+const REG_SECRET = 'anchorcast-registration-2025-hmac-token';
+const REG_FILE = path.join(app.getPath('userData'), 'registration.json');
 const APP_PROTOCOL = 'anchorcast';
+const registrationService = require('./registration-service').createRegistrationService();
 
 function getHardwareId() {
   const raw = `${os.hostname()}|${(os.cpus()[0]?.model||'cpu')}|${os.platform()}|${os.arch()}`;
@@ -56,328 +79,51 @@ function getHardwareId() {
 
 function generateRegToken(email, hwId) {
   return crypto.createHmac('sha256', REG_SECRET)
-    .update(email.toLowerCase().trim() + '|' + hwId.trim())
-    .digest('hex');
+    .update(String(email).toLowerCase().trim() + '|' + String(hwId).trim()).digest('hex');
 }
 
 function verifyRegToken(token, email, hwId) {
-  const expected = generateRegToken(email, hwId);
-  try {
-    return crypto.timingSafeEqual(
-      Buffer.from(token, 'hex'),
-      Buffer.from(expected, 'hex')
-    );
-  } catch(_) { return false; }
+  if (typeof token !== 'string' || typeof email !== 'string' || typeof hwId !== 'string') return false;
+  if (token.startsWith('ac2.')) return registrationService.verifySignedRegistration(token, email, hwId);
+  if (!/^[a-fA-F0-9]{64}$/.test(token)) return false;
+  try { return crypto.timingSafeEqual(Buffer.from(token, 'hex'), Buffer.from(generateRegToken(email, hwId), 'hex')); }
+  catch (_) { return false; }
 }
 
-function loadRegistration() {
-  try {
-    if (fs.existsSync(REG_FILE)) return JSON.parse(fs.readFileSync(REG_FILE, 'utf8'));
-  } catch(_) {}
-  return null;
-}
-
-function saveRegistration(data) {
-  try {
-    fs.mkdirSync(path.dirname(REG_FILE), { recursive: true });
-    fs.writeFileSync(REG_FILE, JSON.stringify(data, null, 2));
-  } catch(_) {}
-}
-
-function getRegistrationStatus() {
-  const hwId = getHardwareId();
-  const data = loadRegistration();
-  if (data?.registered && data?.token && data?.email) {
-    if (verifyRegToken(data.token, data.email, hwId)) {
-      return {
-        registered: true, hwId,
-        fullName:    data.fullName || '',
-        email:       data.email,
-        registeredAt: data.registeredAt || null,
-        churchName:  data.churchName || '',
-      };
-    }
-  }
-  return { registered: false, hwId };
-}
-
-function getEmailSentState() {
-  try {
-    const data = loadRegistration();
-    const email = String(data?.pendingEmail || '');
-    // Validate it's actually an email string (not a boolean/garbage value)
-    if (data?.emailSent && !data?.registered && email && email.includes('@')) {
-      return { sent: true, email, fullName: data.pendingName || '', church: data.pendingChurch || '' };
-    }
-    // Bad/corrupted state — clear it
-    if (data?.emailSent && data?.pendingEmail && !String(data.pendingEmail).includes('@')) {
-      data.emailSent = false;
-      data.pendingEmail = null;
-      saveRegistration(data);
-    }
-  } catch(_) {}
-  return { sent: false };
-}
-
-function saveEmailSentState(fullName, email, church) {
-  // Only save if email is a valid string
-  if (!email || !String(email).includes('@')) return;
-  const data = loadRegistration() || {};
-  data.emailSent     = true;
-  data.pendingEmail  = String(email).toLowerCase().trim();
-  data.pendingName   = String(fullName || '').trim();
-  data.pendingChurch = String(church || '').trim();
-  data.emailSentAt   = Date.now();
-  saveRegistration(data);
-}
-
-
-function isRegistered() {
-  return getRegistrationStatus().registered === true;
-}
-
+const registrationStore = require('./registration-store').createRegistrationStore({
+  filePath: REG_FILE, getHardwareId, verifyToken: verifyRegToken,
+});
+function loadRegistration() { return registrationStore.loadRegistration(); }
+function saveRegistration(data) { return registrationStore.saveRegistration(data); }
+function getRegistrationStatus() { return registrationStore.getRegistrationStatus(); }
+function getEmailSentState() { return registrationStore.getEmailSentState(); }
+function saveEmailSentState(fullName, email, church) { return registrationStore.saveEmailSentState(fullName, email, church); }
+function isRegistered() { return getRegistrationStatus().registered === true; }
 function activateRegistration(fullName, email, token, churchName) {
-  const hwId = getHardwareId();
-  if (!verifyRegToken(token, email, hwId)) {
-    return { success: false, error: 'Invalid or expired registration link.' };
-  }
-  const existing = loadRegistration() || {};
-  const data = {
-    ...existing,
-    registered:   true,
-    emailSent:    false,  // clear pending state
-    pendingEmail: null,
-    token,
-    fullName:     String(fullName || '').trim(),
-    email:        String(email || '').toLowerCase().trim(),
-    churchName:   String(churchName || '').trim(),
-    hwId,
-    registeredAt: Date.now(),
-  };
-  saveRegistration(data);
-  return { success: true, fullName: data.fullName, email: data.email };
+  return registrationStore.activateRegistration(fullName, email, token, churchName);
 }
-
-// ── SMTP email sender (native Node — no nodemailer needed) ───────────────────
-function sendSmtpEmail({ to, subject, html, text }) {
-  return new Promise((resolve, reject) => {
-    const tls  = require('tls');
-    const net  = require('net');
-    const CRLF = '\r\n';
-
-    function b64(s) { return Buffer.from(s).toString('base64'); }
-
-    const authStr = b64(`\0${SMTP_USER}\0${SMTP_PASS}`);
-    const boundary = 'acbndry' + Date.now().toString(36);
-
-    const msgLines = [
-      `From: AnchorCast <${FROM_EMAIL}>`,
-      `To: ${to}`,
-      `Subject: ${subject}`,
-      `MIME-Version: 1.0`,
-      `Content-Type: multipart/alternative; boundary="${boundary}"`,
-      ``,
-      `--${boundary}`,
-      `Content-Type: text/plain; charset=utf-8`,
-      ``,
-      text || subject,
-      ``,
-      `--${boundary}`,
-      `Content-Type: text/html; charset=utf-8`,
-      ``,
-      html,
-      ``,
-      `--${boundary}--`,
-      ``,
-    ].join(CRLF);
-
-    // SMTP state machine
-    // States: banner → ehlo → starttls → ehlo2 → auth → mailfrom → rcptto → data → body → quit → done
-    let sock;
-    let rawBuf  = '';   // raw bytes buffer
-    let state   = 'banner';
-    let tlsSock = null;
-    let done    = false;
-
-    function writeSock(s) { (tlsSock || sock).write(s); }
-
-    // SMTP multi-line response: lines ending with "XYZ-..." are continuations,
-    // "XYZ ..." or "XYZ\r\n" is the final line of the response.
-    // We only act when we receive the FINAL line.
-    function isFinalLine(line) {
-      // Final lines: 3-digit code followed by space (or end), NOT a dash
-      return /^\d{3}[ \r\n]/.test(line) || /^\d{3}$/.test(line.trim());
-    }
-
-    function getCode(line) {
-      return line.slice(0, 3);
-    }
-
-    function processLine(line) {
-      if (done) return;
-      if (!line.trim()) return;
-
-      // Skip multi-line continuation lines (e.g. "250-SIZE 35882577")
-      if (/^\d{3}-/.test(line)) return;
-
-      const code = getCode(line);
-      console.log(`[SMTP] state=${state} code=${code} line=${line.slice(0,60)}`);
-
-      switch (state) {
-        case 'banner':
-          if (code !== '220') return fail('Expected 220 banner, got: ' + line);
-          state = 'ehlo';
-          writeSock(`EHLO anchorcastapp.com${CRLF}`);
-          break;
-
-        case 'ehlo':
-          if (code !== '250') return fail('EHLO failed: ' + line);
-          state = 'starttls';
-          writeSock(`STARTTLS${CRLF}`);
-          break;
-
-        case 'starttls':
-          if (code !== '220') return fail('STARTTLS failed: ' + line);
-          // Upgrade to TLS
-          state = 'ehlo2';
-          tlsSock = tls.connect({ socket: sock, servername: SMTP_HOST }, () => {
-            tlsSock.on('data', d => onData(d));
-            writeSock(`EHLO anchorcastapp.com${CRLF}`);
-          });
-          tlsSock.on('error', err => fail(err.message));
-          break;
-
-        case 'ehlo2':
-          if (code !== '250') return fail('EHLO2 failed: ' + line);
-          state = 'auth';
-          writeSock(`AUTH PLAIN ${authStr}${CRLF}`);
-          break;
-
-        case 'auth':
-          if (code !== '235') return fail('AUTH failed: ' + line + ' — check Gmail App Password');
-          state = 'mailfrom';
-          writeSock(`MAIL FROM:<${FROM_EMAIL}>${CRLF}`);
-          break;
-
-        case 'mailfrom':
-          if (code !== '250') return fail('MAIL FROM failed: ' + line);
-          state = 'rcptto';
-          writeSock(`RCPT TO:<${to}>${CRLF}`);
-          break;
-
-        case 'rcptto':
-          if (code !== '250') return fail('RCPT TO failed: ' + line);
-          state = 'data';
-          writeSock(`DATA${CRLF}`);
-          break;
-
-        case 'data':
-          if (code !== '354') return fail('DATA failed: ' + line);
-          state = 'body';
-          writeSock(msgLines + `.${CRLF}`);
-          break;
-
-        case 'body':
-          if (code !== '250') return fail('Message rejected: ' + line);
-          state = 'quit';
-          writeSock(`QUIT${CRLF}`);
-          break;
-
-        case 'quit':
-          // 221 = bye, anything = still ok (email was sent)
-          done = true;
-          try { (tlsSock||sock).destroy(); } catch(_) {}
-          resolve({ ok: true });
-          break;
-      }
-    }
-
-    function onData(data) {
-      rawBuf += data.toString();
-      const lines = rawBuf.split(/\r?\n/);
-      rawBuf = lines.pop(); // keep incomplete line in buffer
-      for (const line of lines) {
-        try { processLine(line); } catch(e) { fail(e.message); }
-        if (done) break;
-      }
-    }
-
-    function fail(msg) {
-      if (done) return;
-      done = true;
-      try { (tlsSock||sock).destroy(); } catch(_) {}
-      reject(new Error(msg));
-    }
-
-    sock = net.connect(SMTP_PORT, SMTP_HOST, () => {});
-    sock.on('data', d => { if (!tlsSock) onData(d); }); // before TLS upgrade
-    sock.on('error', err => fail(err.message));
-    sock.setTimeout(20000, () => fail('SMTP connection timed out'));
-  });
-}
-
 async function sendRegistrationEmail(fullName, email, churchName) {
-  const hwId  = getHardwareId();
-  const token = generateRegToken(email, hwId);
-  const name  = encodeURIComponent(fullName);
-  const mail  = encodeURIComponent(email);
-  const church = encodeURIComponent(churchName || '');
-  const link  = `${APP_PROTOCOL}://register?token=${token}&name=${name}&email=${mail}&church=${church}&hwId=${encodeURIComponent(hwId)}`;
-
-  const html = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"></head>
-<body style="font-family:-apple-system,sans-serif;background:#f5f5f5;padding:30px;margin:0">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;
-  box-shadow:0 2px 16px rgba(0,0,0,.1);overflow:hidden">
-  <div style="background:linear-gradient(135deg,#0a0a1a,#1a1a3a);padding:28px 30px;text-align:center">
-    <div style="font-size:28px;margin-bottom:8px">⚓</div>
-    <div style="color:#c9a84c;font-size:20px;font-weight:700;letter-spacing:1px">ANCHORCAST</div>
-    <div style="color:#888;font-size:11px;letter-spacing:2px;margin-top:4px">LIVE SERMON DISPLAY</div>
-  </div>
-  <div style="padding:30px">
-    <h2 style="color:#1a1a2e;font-size:18px;margin:0 0 12px">Hi ${fullName},</h2>
-    <p style="color:#444;font-size:14px;line-height:1.7;margin:0 0 20px">
-      Thank you for registering AnchorCast${churchName ? ' at <strong>' + churchName + '</strong>' : ''}!
-      Click the button below to complete your registration and unlock the app.
-    </p>
-    <div style="text-align:center;margin:28px 0">
-      <a href="${link}"
-        style="display:inline-block;background:linear-gradient(135deg,#c9a84c,#e0bf6a);
-          color:#000;font-size:15px;font-weight:700;text-decoration:none;
-          padding:14px 36px;border-radius:8px;letter-spacing:.3px">
-        ✅ Complete Registration
-      </a>
-    </div>
-    <p style="color:#888;font-size:12px;line-height:1.6;margin:0 0 16px">
-      Or copy and paste this link into your browser if the button doesn't work:
-    </p>
-    <div style="background:#f5f5f5;border-radius:6px;padding:10px 12px;
-      font-family:monospace;font-size:11px;color:#555;word-break:break-all;margin-bottom:20px">
-      ${link}
-    </div>
-    <hr style="border:none;border-top:1px solid #eee;margin:20px 0">
-    <div style="color:#aaa;font-size:11px;text-align:center;line-height:1.6">
-      Hardware ID: <strong style="color:#666">${hwId}</strong><br>
-      This link is specific to this device and cannot be shared.<br>
-      AnchorCast is free &amp; open source —
-      <a href="https://github.com/anchorcastapp-team/anchorcastapp" style="color:#c9a84c">
-        github.com/anchorcastapp-team/anchorcastapp
-      </a>
-    </div>
-  </div>
-</div>
-</body></html>`;
-
-  const text = `Hi ${fullName},\n\nThank you for registering AnchorCast${churchName ? ' at ' + churchName : ''}!\n\nClick the link below to complete your registration:\n\n${link}\n\nHardware ID: ${hwId}\n\nAnchorCast is free & open source: https://github.com/anchorcastapp-team/anchorcastapp`;
-
-  await sendSmtpEmail({ to: email, subject: 'Complete your AnchorCast Registration', html, text });
-  return { success: true, token };
+  return registrationService.requestRegistrationEmail({ fullName, email, churchName, hwId: getHardwareId() });
 }
 
 function requiresRegistration(featureName) {
   if (isRegistered()) return null;
   return { blocked: true, reason: `${featureName} requires registration. Please register AnchorCast to continue.` };
 }
+// TRANSCRIPTION_REGISTRATION_GATE_BEGIN
+// Registration is verified in the main process, not inferred from an API key,
+// a running Whisper model, or the session-only "Continue" flag.
+function getTranscriptionRegistrationBlock() {
+  try {
+    const gate = requiresRegistration('AI Transcription');
+    if (!gate) return null;
+    return { ...gate, code: 'REGISTRATION_REQUIRED', error: gate.reason };
+  } catch (_) {
+    const reason = 'Unable to verify registration. Restart AnchorCast or open Help → Registration, then try again.';
+    return { blocked: true, code: 'REGISTRATION_STATUS_UNAVAILABLE', reason, error: reason };
+  }
+}
+// TRANSCRIPTION_REGISTRATION_GATE_END
 // ─── END REGISTRATION SYSTEM ──────────────────────────────────────────────────
 // (spawnSync required at top — BUG-A fix)
 // (spawn required at top — BUG-A fix)
@@ -424,6 +170,14 @@ process.stdout.write = (chunk, encoding, cb) => {
 };
 
 let mainWindow=null, projectionWindow=null, historyWindow=null, themeWindow=null, splashWindow=null, countdownWindow=null;
+// Registration must not strand an invisible main window. Keep startup state per
+// BrowserWindow, so a delayed callback from a closed window cannot reveal a new one.
+const _mainWindowStartup = new WeakMap();
+let _registrationDeferredForSession = false;
+let _registrationAppQuitting = false;
+let _registrationUpdaterStarted = false;
+let _registrationShortcutsReady = false;
+let _registrationEmailInFlight = false;
 let _projectionLostDisplay = false; // true when HDMI removed — restored on display-added
 let splashShownAt = 0;
 const MIN_SPLASH_MS = 2400;
@@ -451,28 +205,9 @@ function projectionWindowReadySync(){
     if (currentLogoOverlayState) {
       projectionWindow.webContents.send('logo-overlay', currentLogoOverlayState);
     }
-    // If a timer was started before projection opened, resume it with correct remaining time
+    // Preserve the original baseline, including negative overtime, on reconnect.
     if (_activeTimer) {
-      const elapsed = (Date.now() - _activeTimer.startedAt) / 1000;
-      const remaining = _activeTimer.mode === 'countdown'
-        ? Math.max(0, _activeTimer.seconds - elapsed)
-        : elapsed;
-      if (_activeTimer.mode === 'countdown' && remaining <= 0) {
-        // Timer already finished — clear it
-        _activeTimer = null;
-      } else {
-        // Send original timer baseline to projection so it reconstructs the same live timer
-        projectionWindow.webContents.send('show-timer', {
-          ..._activeTimer.data,
-          seconds: _activeTimer.seconds,
-          startedAt: _activeTimer.startedAt,
-          mode: _activeTimer.mode,
-          label: _activeTimer.label || _activeTimer.data?.label || '',
-          position: _activeTimer.position || _activeTimer.data?.position || 'edge',
-          scale: _activeTimer.scale ?? _activeTimer.data?.scale ?? 1,
-          serverNow: Date.now(),
-        });
-      }
+      projectionWindow.webContents.send('show-timer', TimerUtils.payload(_activeTimer));
     }
     // Sync clock state if clock was active
     if (_activeClockData) {
@@ -525,6 +260,11 @@ const ASSETS_DIR = app.isPackaged
 const APPDATA_ROOT       = path.join(UD, 'AnchorCastData');
 const DATA_DIR           = path.join(APPDATA_ROOT, 'Data');
 const BIBLE_DIR          = path.join(APPDATA_ROOT, 'Bibles');
+// Theme Editor background images/videos are copied here when chosen, because
+// the media:// protocol handler only serves files under APPDATA_ROOT (a v1.4.0
+// security restriction). Serving the original file from Downloads/Desktop/etc.
+// returned 403 and the background silently never displayed.
+const THEME_BG_DIR       = path.join(APPDATA_ROOT, 'ThemeBackgrounds');
 const PRES_ASSETS        = path.join(APPDATA_ROOT, 'Presentation');
 const VIDEO_ASSETS       = path.join(APPDATA_ROOT, 'videos');
 const AUDIO_ASSETS       = path.join(APPDATA_ROOT, 'Audio');
@@ -537,28 +277,14 @@ const WHISPER_MODELS = [
   { id: 'tiny.en',  name: 'Tiny English',       size: '~39 MB',  tag: 'Fastest',  hfRepo: 'Systran/faster-whisper-tiny.en',  folder: 'models--Systran--faster-whisper-tiny.en'  },
   { id: 'base.en',  name: 'Base English',        size: '~74 MB',  tag: 'Balanced', hfRepo: 'Systran/faster-whisper-base.en',  folder: 'models--Systran--faster-whisper-base.en'  },
   { id: 'small.en', name: 'Small English',       size: '~244 MB', tag: 'Accurate', hfRepo: 'Systran/faster-whisper-small.en', folder: 'models--Systran--faster-whisper-small.en', bundled: true },
+  { id: 'medium.en',name: 'Medium English',      size: '~769 MB', tag: 'Most Accurate', hfRepo: 'Systran/faster-whisper-medium.en', folder: 'models--Systran--faster-whisper-medium.en' },
   { id: 'tiny',     name: 'Tiny Multilingual',   size: '~39 MB',  tag: 'Fastest',  hfRepo: 'Systran/faster-whisper-tiny',     folder: 'models--Systran--faster-whisper-tiny'     },
   { id: 'base',     name: 'Base Multilingual',   size: '~74 MB',  tag: 'Balanced', hfRepo: 'Systran/faster-whisper-base',     folder: 'models--Systran--faster-whisper-base'     },
   { id: 'small',    name: 'Small Multilingual',  size: '~244 MB', tag: 'Accurate', hfRepo: 'Systran/faster-whisper-small',    folder: 'models--Systran--faster-whisper-small'    },
 ];
 
 function isModelInstalled(modelId) {
-  const info = WHISPER_MODELS.find(x => x.id === modelId);
-  if (!info) return false;
-  const dir = path.join(WHISPER_MODEL_DIR, info.folder);
-  // Model is installed if its folder exists and has at least one .bin file
-  try {
-    if (!fs.existsSync(dir)) return false;
-    const walk = (d) => {
-      for (const f of fs.readdirSync(d)) {
-        const fp = path.join(d, f);
-        if (fs.statSync(fp).isDirectory()) { if (walk(fp)) return true; }
-        else if (f.endsWith('.bin')) return true;
-      }
-      return false;
-    };
-    return walk(dir);
-  } catch { return false; }
+  return whisperModelFilesInstalled(WHISPER_MODEL_DIR, WHISPER_MODELS.find(model => model.id === modelId));
 }
 const APP_ICON           = path.join(ASSETS_DIR, 'icon.png');
 // Legacy locations kept for migration / backward compatibility
@@ -578,6 +304,12 @@ const PRESETS_ASSETS  = path.join(APPDATA_ROOT, 'PresetAssets');
 
 const SETTINGS_FILE    = path.join(DATA_DIR, 'settings.json');
 const TRANSCRIPTS_FILE = path.join(DATA_DIR, 'transcripts.json');
+// Written periodically WHILE recording is active — a live crash-recovery
+// buffer, separate from TRANSCRIPTS_FILE (which only gets a completed
+// session on clean Stop). If AnchorCast is interrupted mid-service (crash,
+// power loss, force-quit, or any future bug that clears the in-memory
+// transcript), this file lets that session's text survive the interruption.
+const TRANSCRIPT_AUTOSAVE_FILE = path.join(DATA_DIR, 'transcript-autosave.json');
 const THEMES_FILE      = path.join(DATA_DIR, 'themes.json');
 const SONGS_FILE       = path.join(DATA_DIR, 'songs.json');
 const SONG_BACKUP_DIR  = path.join(DATA_DIR, 'song-library-backups');
@@ -715,9 +447,7 @@ if (!gotSingleInstanceLock) {
     const scheduleArg = _extractScheduleArg(argv);
     if (scheduleArg) _queueScheduleOpen(scheduleArg);
     if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      if (!mainWindow.isVisible()) mainWindow.show();
-      mainWindow.focus();
+      focusMainOrRegistration();
       _consumePendingScheduleOpen();
     }
   });
@@ -904,77 +634,28 @@ app.whenReady().then(async ()=>{
   if(currentSettings.ndiEnabled){
     setTimeout(()=>startNdi(), 3000);
   }
-  // Auto-start local Whisper server (non-blocking — loads model in background)
-  // Auto-migrate multilingual model names to English-only variants (better accuracy)
-  const _rawModel = currentSettings.whisperModel || 'small.en';
-  const whisperModel = _rawModel === 'small' ? 'small.en'
-    : _rawModel === 'base' ? 'base.en'
-    : _rawModel === 'tiny'  ? 'tiny.en'
-    : _rawModel;
-  // Persist the migrated .en model so Settings UI shows correct value
-  if (whisperModel !== _rawModel) {
+  // Keep startup responsive; use the same runtime discovery as in-app setup.
+  const rawWhisperModel = currentSettings.whisperModel || 'small.en';
+  const selectedWhisperModel = rawWhisperModel === 'small' ? 'small.en'
+    : rawWhisperModel === 'base' ? 'base.en' : rawWhisperModel === 'tiny' ? 'tiny.en' : rawWhisperModel;
+  whisperModel = WHISPER_MODELS.some(model => model.id === selectedWhisperModel) ? selectedWhisperModel : 'small.en';
+  if (whisperModel !== rawWhisperModel) {
     currentSettings.whisperModel = whisperModel;
-    try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(currentSettings, null, 2)); } catch(_) {}
+    try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(currentSettings, null, 2)); } catch (_) {}
   }
-  // Only start Whisper server if the model is already downloaded.
-  // If model is missing, show the setup banner immediately instead of
-  // silently downloading for 1-2 minutes with no user feedback.
-  const _modelReady = isModelInstalled(whisperModel) ||
-    isModelInstalled(whisperModel.replace('.en', '')); // also check multilingual variant
-
-  if (_modelReady) {
-    _runAfterWindowReady(() => {
-      let _whisperStartAttempts = 0;
-      const _tryStartWhisper = () => {
-        _whisperStartAttempts++;
-        startWhisperServer(whisperModel).then(ok => {
-          if (!ok && _whisperStartAttempts < 4) {
-            console.log(`[Whisper] Start attempt ${_whisperStartAttempts} failed — retrying in 3s...`);
-            setTimeout(_tryStartWhisper, 3000);
-          } else if (!ok) {
-            console.log('[Whisper] Not available after 4 attempts');
-          }
-        });
-      };
-      _tryStartWhisper();
-    }, 2000);
-  } else {
-    // Model not installed — detect WHY and show the correct banner.
-    // Must run after did-finish-load so mainWindow.webContents.send() is not lost.
-    _runAfterWindowReady(() => {
-      const setupBatExists = fs.existsSync(resolveRuntimeResource('setup_whisper.bat'));
-      const pyPaths = [
-        path.join(process.resourcesPath || '', 'python', 'python.exe'),
-        path.join(app.getAppPath(), 'python', 'python.exe'),
-        path.join(__dirname, '..', 'python', 'python.exe'),
-        path.join(process.cwd(), 'python', 'python.exe'),
-      ];
-      const bundledPy = pyPaths.find(p => { try { return fs.existsSync(p); } catch { return false; } }) || '';
-      const hasPython = !!bundledPy;
-
-      if (!hasPython) {
-        console.log('[Whisper] Python not found — showing no_python banner');
-        mainWindow?.webContents.send('whisper-setup-needed', { reason: 'no_python', setupBatExists });
-        return;
+  _runAfterWindowReady(async () => {
+    try {
+      await prepareBundledWhisperModels();
+      if (isModelInstalled(whisperModel)) await startWhisperServer(whisperModel);
+      else {
+        const status = await getWhisperSetup().inspect(whisperModel);
+        sendWhisperEvent('whisper-setup-needed', { ...status, ready: false, model: whisperModel });
       }
+    } catch (_) {
+      sendWhisperEvent('whisper-setup-needed', { reason: 'setup_failed', error: 'Local transcription setup could not be checked. Open Settings and choose Set Up Whisper.', model: whisperModel });
+    }
+  }, 2000);
 
-      const { spawnSync } = require('child_process');
-      const fwCheck = spawnSync(bundledPy, ['-c', 'from faster_whisper import WhisperModel'], {
-        encoding: 'utf8', timeout: 8000, windowsHide: true,
-      });
-
-      if (fwCheck.status !== 0) {
-        console.log('[Whisper] faster-whisper missing — showing no_faster_whisper banner');
-        mainWindow?.webContents.send('whisper-setup-needed', { reason: 'no_faster_whisper', setupBatExists });
-        return;
-      }
-
-      console.log('[Whisper] Model not found — showing model_not_found banner');
-      mainWindow?.webContents.send('whisper-setup-needed', {
-        reason: 'model_not_found', model: whisperModel, setupBatExists,
-      });
-    }, 2000); // 2s after window ready — allows renderer IPC to fully register
-  }
 });
 // Track whether transcript needs saving (set by renderer via IPC)
 let _transcriptUnsaved = false;
@@ -982,15 +663,21 @@ ipcMain.on('transcript-unsaved-state', (_, unsaved) => { _transcriptUnsaved = un
 
 // Before closing: if there's an unsaved transcript, ask the user
 app.on('before-quit', (e) => {
-  // Always stop Whisper on quit — prevents orphaned process on Mac relaunch
+  if (e.defaultPrevented) return; // Audio recorder may be finishing an MP3.
+  if (_transcriptUnsaved && mainWindow && !mainWindow.isDestroyed()) {
+    e.preventDefault();
+    _registrationAppQuitting = false;
+    mainWindow.webContents.send('confirm-quit-with-transcript');
+    return;
+  }
+  // A deliberate Quit/Cmd+Q must not be mistaken for dismissing registration.
+  _registrationAppQuitting = true;
+  _whisperSetupService?.cancel();
+  if (_whisperSetupTask) _whisperSetupTask.cancelled = true;
   stopWhisperServer();
   stopNdi();
   stopHttpServer();
   if(rendererServer){ rendererServer.close(); rendererServer=null; rendererPort=0; }
-  if (!_transcriptUnsaved) return;
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  e.preventDefault(); // block quit temporarily
-  mainWindow.webContents.send('confirm-quit-with-transcript');
 });
 
 // Renderer confirmed: save then quit, or just quit
@@ -1018,9 +705,7 @@ app.on('activate', async () => {
     return;
   }
 
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-  mainWindow.focus();
+  focusMainOrRegistration();
 });
 
 // ── Windows ───────────────────────────────────────────────────────────────────
@@ -1043,6 +728,16 @@ async function startRendererServer() {
         if (!filePath.startsWith(assetsDir + path.sep) && filePath !== assetsDir) {
           res.writeHead(403); res.end(); return;
         }
+      } else if (urlPath.startsWith('/preset-assets/')) {
+        // Preset logo images are stored on disk with absolute paths, which
+        // mainWindow (loaded over http://127.0.0.1) cannot reach via file://
+        // due to Chromium's cross-origin restriction on http-origin pages
+        // accessing file:// resources — independent of any CSP setting.
+        // Serving them through this same http server sidesteps that entirely.
+        filePath = path.resolve(path.join(PRESETS_ASSETS, urlPath.slice('/preset-assets/'.length)));
+        if (!filePath.startsWith(PRESETS_ASSETS + path.sep) && filePath !== PRESETS_ASSETS) {
+          res.writeHead(403); res.end(); return;
+        }
       } else {
         filePath = path.resolve(path.join(rendererDir, urlPath === '/' ? 'index.html' : urlPath));
         if (!filePath.startsWith(rendererDir + path.sep) && filePath !== rendererDir) {
@@ -1055,8 +750,10 @@ async function startRendererServer() {
         const mime = {
           '.html':'text/html','.js':'application/javascript',
           '.css':'text/css','.json':'application/json',
-          '.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml',
+          '.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml',
+          '.gif':'image/gif','.webp':'image/webp',
           '.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff',
+          '.mp4':'video/mp4','.webm':'video/webm',
         }[ext] || 'application/octet-stream';
         res.writeHead(200, {'Content-Type': mime, 'Access-Control-Allow-Origin':'*'});
         res.end(data);
@@ -1078,12 +775,12 @@ let registrationWindow = null;
 function _handleProtocolUrl(url) {
   try {
     const u = new URL(url);
-    if (u.hostname !== 'register') return;
+    if (u.protocol !== 'anchorcast:' || u.hostname !== 'register' || url.length > 16384) return;
     const token     = u.searchParams.get('token')    || '';
-    const name      = decodeURIComponent(u.searchParams.get('name')    || '');
-    const email     = decodeURIComponent(u.searchParams.get('email')   || '');
-    const church    = decodeURIComponent(u.searchParams.get('church')  || '');
-    const hwIdParam = decodeURIComponent(u.searchParams.get('hwId')    || '');
+    const name      = (u.searchParams.get('name')    || '');
+    const email     = (u.searchParams.get('email')   || '');
+    const church    = (u.searchParams.get('church')  || '');
+    const hwIdParam = (u.searchParams.get('hwId')    || '');
     const hwId      = getHardwareId();
 
     // Verify hardware ID matches
@@ -1102,14 +799,11 @@ function _handleProtocolUrl(url) {
         registrationWindow.close();
         registrationWindow = null;
       }
-      // Show main app if not shown yet
-      if (mainWindow && !mainWindow.isVisible()) {
-        mainWindow.maximize();
-        mainWindow.show();
-        mainWindow.webContents.send('app-ready');
-      }
+      // Use the same startup path as Skip and normal launch (including opacity).
+      revealMainWindow();
       // Notify renderer
       mainWindow?.webContents.send('registration-complete', result);
+      if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send('registration-complete', result);
       dialog.showMessageBox(mainWindow || undefined, {
         type:'info', title:'Registration Complete',
         message:'🎉 AnchorCast is now registered!',
@@ -1123,7 +817,7 @@ function _handleProtocolUrl(url) {
         buttons:['OK'] });
     }
   } catch(e) {
-    console.error('[Protocol] Error handling URL:', url, e.message);
+    console.error('[Protocol] Registration activation failed:', e.code || 'INVALID_REGISTRATION_LINK');
   }
 }
 
@@ -1132,9 +826,10 @@ function showRegistrationWindow() {
     registrationWindow.focus();
     return;
   }
+  const owner = mainWindow;
   const win = new BrowserWindow({
     icon: APP_ICON,
-    width: 520, height: 720,
+    width: 520, height: 780,
     title: 'Register AnchorCast',
     backgroundColor: '#0a0a1a',
     resizable: false,
@@ -1149,14 +844,23 @@ function showRegistrationWindow() {
   });
   registrationWindow = win;
   win.setMenu(null);
-  win.loadURL(`http://127.0.0.1:${rendererPort}/registration.html`);
-  win.once('ready-to-show', () => win.show());
+  const registrationFile = path.join(__dirname, 'renderer', 'registration.html');
+  const loaded = rendererPort
+    ? win.loadURL(`http://127.0.0.1:${rendererPort}/registration.html`)
+    : win.loadFile(registrationFile);
+  loaded.catch(err => {
+    console.warn('[Registration] Form could not load:', err.message);
+    if (!win.isDestroyed()) win.close();
+  });
+  win.once('ready-to-show', () => {
+    if (!_registrationAppQuitting && !win.isDestroyed()) win.show();
+  });
   win.on('closed', () => {
-    registrationWindow = null;
-    // If still not registered and main window never shown, quit
-    if (!isRegistered() && (!mainWindow || !mainWindow.isVisible())) {
-      app.quit();
-    }
+    if (registrationWindow === win) registrationWindow = null;
+    if (_registrationAppQuitting) return;
+    // Closing the form is a session-only deferral, NOT registration or activation.
+    _registrationDeferredForSession = true;
+    if (owner === mainWindow) revealMainWindow(owner);
   });
 }
 
@@ -1361,9 +1065,7 @@ async function createSplashAndMain() {
   try {
     // If the main window still exists, just bring it forward.
     if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
+      focusMainOrRegistration();
       return;
     }
 
@@ -1425,11 +1127,75 @@ function createSplashWindow(){
   return splashWindow;
 }
 
+// REGISTRATION_STARTUP_FIX_BEGIN
+function completeMainWindowStartup(win) {
+  const state = win && _mainWindowStartup.get(win);
+  if (_registrationAppQuitting || !state || !state.revealed || state.notified ||
+      win !== mainWindow || win.isDestroyed() || win.webContents.isDestroyed()) return;
+  // The 12s emergency reveal may precede did-finish-load. Notify only after load.
+  if (win.webContents.isLoadingMainFrame()) return;
+  state.notified = true;
+  win.webContents.send('app-ready');
+  if (!_registrationUpdaterStarted) {
+    _registrationUpdaterStarted = true;
+    try { initAutoUpdater(); } catch(err) { console.warn('[Updater]', err.message); }
+  }
+  if (!_registrationShortcutsReady) {
+    _registrationShortcutsReady = true;
+    const { globalShortcut } = require('electron');
+    for (const accelerator of ['F12', 'CmdOrCtrl+Shift+I']) {
+      if (!globalShortcut.isRegistered(accelerator)) {
+        globalShortcut.register(accelerator, () => {
+          BrowserWindow.getFocusedWindow()?.webContents.toggleDevTools();
+        });
+      }
+    }
+  }
+  if (isDev) win.webContents.openDevTools({ mode: 'detach' });
+}
+
+function revealMainWindow(win = mainWindow) {
+  if (_registrationAppQuitting || !win || win !== mainWindow || win.isDestroyed()) return false;
+  let state = _mainWindowStartup.get(win);
+  if (!state) {
+    state = { revealed: false, notified: false, fallback: null, revealTimer: null };
+    _mainWindowStartup.set(win, state);
+  }
+  clearTimeout(state.fallback);
+  clearTimeout(state.revealTimer);
+  const firstReveal = !state.revealed;
+  state.revealed = true;
+  if (win.isMinimized()) win.restore();
+  if (firstReveal) win.maximize();
+  // The window was created at opacity: 0. show() alone cannot make it visible.
+  win.setOpacity(1);
+  win.show();
+  win.focus();
+  const splash = splashWindow;
+  if (splash && !splash.isDestroyed()) {
+    try { splash.close(); } catch(_) {}
+    if (splashWindow === splash) splashWindow = null;
+  }
+  completeMainWindowStartup(win);
+  return true;
+}
+
+function focusMainOrRegistration() {
+  if (_registrationAppQuitting) return;
+  if (registrationWindow && !registrationWindow.isDestroyed() &&
+      mainWindow && !mainWindow.isVisible()) {
+    if (registrationWindow.isMinimized()) registrationWindow.restore();
+    registrationWindow.show();
+    registrationWindow.focus();
+    return;
+  }
+  revealMainWindow();
+}
+// REGISTRATION_STARTUP_FIX_END
+
 function createMainWindow(){
   if (mainWindow && !mainWindow.isDestroyed()) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
+    focusMainOrRegistration();
     return mainWindow;
   }
   if (!rendererPort) {
@@ -1453,80 +1219,53 @@ function createMainWindow(){
     titleBarStyle:process.platform==='darwin'?'hiddenInset':'default',
     trafficLightPosition:{x:16,y:12},
   });
-  let mainWindowRevealed = false;
-  mainWindow.loadURL(`http://127.0.0.1:${rendererPort}/index.html`).catch(err => {
-    console.error('[App] mainWindow loadURL failed:', err);
-    try { mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html')); } catch(e) { console.error('[App] mainWindow loadFile fallback failed:', e); }
-  });
+  const win = mainWindow;
+  const startup = { revealed: false, notified: false, fallback: null, revealTimer: null };
+  _mainWindowStartup.set(win, startup);
 
-  // Fail-safe: if did-finish-load is missed or renderer hangs, do not leave
-  // users stuck on the splash forever. Show the main window after a grace period.
-  const revealMainFallback = setTimeout(() => {
-    if (mainWindowRevealed) return;
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    console.warn('[App] Main window reveal fallback fired');
-    mainWindowRevealed = true;
-    try { mainWindow.maximize(); mainWindow.setOpacity(1); mainWindow.show(); mainWindow.focus(); } catch(_) {}
-    if (splashWindow && !splashWindow.isDestroyed()) {
-      try { splashWindow.close(); } catch(_) {}
-      splashWindow = null;
-    }
-  }, 12000);
-
-  mainWindow.webContents.once('did-finish-load',()=>{
-    const elapsed = Date.now() - splashShownAt;
+  win.webContents.once('did-finish-load', () => {
+    // Completes app-ready after an early activation/fallback reveal.
+    completeMainWindowStartup(win);
     const reveal = () => {
-      if (mainWindowRevealed) return;
-      mainWindowRevealed = true;
-      clearTimeout(revealMainFallback);
-      if (!isRegistered()) {
-        if(splashWindow && !splashWindow.isDestroyed()){
-          try { splashWindow.close(); } catch(e) {}
+      if (_registrationAppQuitting || win !== mainWindow || win.isDestroyed() || startup.revealed) return;
+      clearTimeout(startup.fallback);
+      if (!isRegistered() && !_registrationDeferredForSession) {
+        if (splashWindow && !splashWindow.isDestroyed()) {
+          try { splashWindow.close(); } catch(_) {}
           splashWindow = null;
         }
+        // Do not set revealed here: showing registration has not revealed the app.
         showRegistrationWindow();
         return;
       }
-      // Show main window first (still at opacity:0 — fully invisible to user)
-      mainWindow.maximize();
-      mainWindow.show();
-      mainWindow.webContents.send('app-ready');
-      initAutoUpdater();
-      // Fade main window in 0→1 over ~100ms
-      let op = 0;
-      const tick = () => {
-        op = Math.min(1, op + 0.15);
-        try { mainWindow.setOpacity(op); } catch(_) {}
-        if(op < 1) setTimeout(tick, 16);
-      };
-      tick();
-      // Fade splash OUT 1→0 simultaneously then destroy
-      if(splashWindow && !splashWindow.isDestroyed()){
-        let sop = 1;
-        const stk = () => {
-          sop = Math.max(0, sop - 0.15);
-          try { splashWindow.setOpacity(sop); } catch(_) {}
-          if(sop > 0) setTimeout(stk, 16);
-          else { try { splashWindow.close(); } catch(e) {} splashWindow = null; }
-        };
-        stk();
-      }
-      if(isDev) mainWindow.webContents.openDevTools({mode:'detach'});
-  const { globalShortcut } = require('electron');
-  globalShortcut.register('F12', () => { BrowserWindow.getFocusedWindow()?.webContents.toggleDevTools(); });
-  globalShortcut.register('CmdOrCtrl+Shift+I', () => { BrowserWindow.getFocusedWindow()?.webContents.toggleDevTools(); });
+      revealMainWindow(win);
     };
-    const wait = Math.max(0, MIN_SPLASH_MS - elapsed);
-    setTimeout(reveal, wait);
+    startup.revealTimer = setTimeout(reveal, Math.max(0, MIN_SPLASH_MS - (Date.now() - splashShownAt)));
   });
-  mainWindow.on('closed',()=>{
-    clearTimeout(revealMainFallback);
-    mainWindow=null;
-    if(projectionWindow){projectionWindow.close();projectionWindow=null;}
-    // Close timer window when main app closes
-    if(countdownWindow && !countdownWindow.isDestroyed()){
+
+  startup.fallback = setTimeout(() => {
+    if (_registrationAppQuitting || win !== mainWindow || win.isDestroyed() || startup.revealed) return;
+    console.warn('[App] Main window reveal fallback fired');
+    revealMainWindow(win);
+  }, 12000);
+
+  win.loadURL(`http://127.0.0.1:${rendererPort}/index.html`).catch(err => {
+    console.error('[App] mainWindow loadURL failed:', err);
+    if (win.isDestroyed() || win !== mainWindow) return;
+    win.loadFile(path.join(__dirname, 'renderer', 'index.html')).catch(e => {
+      console.error('[App] mainWindow loadFile fallback failed:', e);
+    });
+  });
+  win.on('closed', () => {
+    clearTimeout(startup.fallback);
+    clearTimeout(startup.revealTimer);
+    _mainWindowStartup.delete(win);
+    if (mainWindow !== win) return;
+    mainWindow = null;
+    if (projectionWindow) { projectionWindow.close(); projectionWindow = null; }
+    if (countdownWindow && !countdownWindow.isDestroyed()) {
       countdownWindow.close();
-      countdownWindow=null;
+      countdownWindow = null;
     }
   });
 }
@@ -1546,7 +1285,15 @@ function createProjectionWindow(displayId){
   const isSameDisplayAsMain = (target.id === primaryId);
   projectionWindow=new BrowserWindow({
     icon: APP_ICON,
-    x,y,width,height,fullscreen:true,frame:false,
+    x,y,width,height,frame:false,
+    // IMPORTANT: fullscreen is intentionally NOT set here. Setting
+    // fullscreen:true in the constructor together with x/y for a
+    // non-primary display is a known Electron/Chromium race on Windows —
+    // the fullscreen transition can occur before the window's position on
+    // the target display has actually been committed by the OS, causing it
+    // to fullscreen on whichever display it started on (usually the
+    // primary) instead of the one specified. Position first, confirm it
+    // landed on the right display, THEN transition to fullscreen below.
     alwaysOnTop: !isSameDisplayAsMain,
     // Hide from taskbar and Win+Tab Task View on external display.
     // This prevents the operator accidentally selecting/minimising the
@@ -1566,10 +1313,34 @@ function createProjectionWindow(displayId){
   projectionWindow._displayScaleFactor = scaleFactor;
   projectionWindow._displayWidth  = width;
   projectionWindow._displayHeight = height;
+  // Explicitly commit the position on the target display BEFORE going
+  // fullscreen, and verify it actually landed there.
+  projectionWindow.setBounds({ x, y, width, height });
   projectionWindow.loadFile(path.join(__dirname,'renderer','projection.html'));
   projectionWindow.once('ready-to-show',()=>{
     try{
+      // Re-assert position immediately before fullscreen — on some Windows
+      // configs the window can drift back toward the primary display
+      // between creation and ready-to-show, especially right after a
+      // display was connected/reconfigured.
+      projectionWindow?.setBounds({ x, y, width, height });
+      projectionWindow?.setFullScreen(true);
       projectionWindow?.show();
+      // Verify it actually ended up on the intended display; if not,
+      // force it back — this is the concrete fix for projection opening
+      // on the main screen instead of the external one.
+      setTimeout(() => {
+        try {
+          if (!projectionWindow || projectionWindow.isDestroyed()) return;
+          const actualDisplay = screen.getDisplayMatching(projectionWindow.getBounds());
+          if (actualDisplay.id !== target.id) {
+            console.warn('[Projection] Window landed on wrong display, correcting...');
+            projectionWindow.setFullScreen(false);
+            projectionWindow.setBounds({ x, y, width, height });
+            projectionWindow.setFullScreen(true);
+          }
+        } catch(e) {}
+      }, 400);
       // On Windows: use the highest alwaysOnTop level so the projection
       // screen stays above the taskbar and is immune to Win+Tab / Task View
       if (!isSameDisplayAsMain && process.platform === 'win32') {
@@ -1598,15 +1369,19 @@ function createProjectionWindow(displayId){
   // Guard: restore projection if Win+D, Win+Tab or taskbar causes it to
   // lose fullscreen or become minimized. Check every 500ms.
   let _projGuardInterval = null;
+  let _projTearingDown = false;  // set when display removed — stops guard fighting the close
   function _startProjGuard() {
     if (_projGuardInterval) return;
     _projGuardInterval = setInterval(() => {
       try {
-        if (!projectionWindow || projectionWindow.isDestroyed()) {
+        if (_projTearingDown || !projectionWindow || projectionWindow.isDestroyed()) {
           clearInterval(_projGuardInterval);
           _projGuardInterval = null;
           return;
         }
+        // Only act if the target display still exists
+        const stillThere = screen.getAllDisplays().some(d => d.id === projectionWindow._targetDisplayId);
+        if (!stillThere) return;
         if (!isSameDisplayAsMain) {
           if (projectionWindow.isMinimized()) {
             projectionWindow.restore();
@@ -1642,6 +1417,11 @@ function createProjectionWindow(displayId){
 
       projectionWindow._lostTargetDisplay = true;
       _projectionLostDisplay = true;
+      // CRITICAL: stop the guard interval NOW — otherwise it fights the close
+      // by calling restore()/setFullScreen() against a display that's gone,
+      // which crashes Electron seconds later.
+      _projTearingDown = true;
+      if (_projGuardInterval) { clearInterval(_projGuardInterval); _projGuardInterval = null; }
       const primaryId  = screen.getPrimaryDisplay().id;
       const remaining  = screen.getAllDisplays();
       // Look for another external display (not the primary/laptop screen)
@@ -1656,6 +1436,10 @@ function createProjectionWindow(displayId){
         projectionWindow._displayHeight = b.height;
         projectionWindow.setBounds({ x: b.x, y: b.y, width: b.width, height: b.height });
         projectionWindow.setFullScreen(true);
+        // Another display is available — resume guarding it
+        _projTearingDown = false;
+        _projectionLostDisplay = false;
+        _startProjGuard();
         mainWindow?.webContents.send('display-warning',
           { msg: 'Projection moved to another external display.' });
       } else {
@@ -1968,8 +1752,52 @@ ipcMain.handle('pick-bg-media', async (_, { type = 'image' } = {}) => {
     filters, properties: ['openFile'],
   });
   if (result.canceled || !result.filePaths.length) return { canceled: true };
-  return { filePath: result.filePaths[0] };
+  try {
+    return { filePath: await _importThemeBgMedia(result.filePaths[0]) };
+  } catch (e) {
+    console.warn('[ThemeBG] import failed:', e.message);
+    return { error: e.message };
+  }
 });
+
+// Same import, for files the Theme Editor received via drag-drop or a file
+// input (the renderer resolves the real path with webUtils.getPathForFile).
+ipcMain.handle('import-theme-bg-file', async (_, { filePath } = {}) => {
+  try {
+    if (!filePath || typeof filePath !== 'string') throw new Error('No file specified');
+    return { filePath: await _importThemeBgMedia(filePath) };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
+const THEME_BG_EXT = new Set(['jpg','jpeg','png','gif','webp','bmp','mp4','mov','webm','avi','mkv','m4v']);
+async function _importThemeBgMedia(srcPath) {
+  const resolved = path.resolve(srcPath);
+  const ext = path.extname(resolved).toLowerCase().slice(1);
+  if (!THEME_BG_EXT.has(ext)) throw new Error(`Unsupported file type: .${ext || '(none)'}`);
+  const st = await fs.promises.stat(resolved);
+  if (!st.isFile()) throw new Error('Not a file');
+
+  // Already inside the app's data folder (e.g. from the media library) —
+  // the media:// handler can serve it as-is, no need to duplicate it.
+  const root = path.resolve(APPDATA_ROOT) + path.sep;
+  if (resolved.startsWith(root)) return resolved;
+
+  await fs.promises.mkdir(THEME_BG_DIR, { recursive: true });
+  // Stable name derived from source path + size + mtime, so choosing the same
+  // file twice reuses the existing copy instead of piling up duplicates.
+  const tag = crypto.createHash('sha1').update(`${resolved}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 10);
+  const base = (path.basename(resolved, path.extname(resolved)).replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 60)) || 'background';
+  const dest = path.join(THEME_BG_DIR, `${base}-${tag}.${ext}`);
+
+  let needCopy = true;
+  try { needCopy = (await fs.promises.stat(dest)).size !== st.size; } catch (_) {}
+  // Async copy: background videos can be hundreds of MB, and a synchronous
+  // copy would freeze the whole app while it runs.
+  if (needCopy) await fs.promises.copyFile(resolved, dest);
+  return dest;
+}
 
 ipcMain.handle('open-pres-editor', (_, data) => {
   createPresentationEditorWindow(data);
@@ -2120,7 +1948,15 @@ function buildMenu(){
     // ── Display ───────────────────────────────────────────────────────────
     {label:'Display',submenu:[
       {label:'Open Projection',accelerator:'CmdOrCtrl+P',click:()=>{
-        createProjectionWindow(screen.getAllDisplays()[0].id);
+        // Match the toolbar button's logic: prefer a non-primary (external)
+        // display. Previously this hardcoded displays[0], which is just
+        // whichever display Electron happens to list first — not
+        // necessarily the external one — and could open projection on the
+        // main screen instead.
+        const displays = screen.getAllDisplays();
+        const primaryId = screen.getPrimaryDisplay().id;
+        const externalDisplay = displays.find(d => d.id !== primaryId);
+        createProjectionWindow((externalDisplay || displays[0]).id);
       }},
       {label:'Close Projection',click:()=>{if(projectionWindow)projectionWindow.close();}},
       {type:'separator'},
@@ -2208,6 +2044,56 @@ function _touchRecentSchedule(filePath, name){
   } catch (e) {}
   _refreshRecentSchedulesMenu();
 }
+
+// NETWORK_REGISTRATION_GATE_BEGIN
+// Enforce activation at service entry points as well as renderer controls.
+function networkRegistrationGate(feature) {
+  let reason, code = 'REGISTRATION_REQUIRED';
+  try {
+    const gate = requiresRegistration(feature);
+    if (!gate) return null;
+    reason = gate.reason;
+  } catch (_) {
+    code = 'REGISTRATION_UNAVAILABLE';
+    reason = 'Unable to verify registration. Restart AnchorCast or open Help → Registration.';
+  }
+  return { success:false, blocked:true, registrationRequired:true, registered:false,
+    code, feature, reason, error:reason, enabled:false, running:false, disabled:true,
+    status:'disabled' };
+}
+function restrictNetworkFeatureSettings(settings) {
+  const result = { ...settings };
+  if (networkRegistrationGate('Remote Control')) result.remoteEnabled = false;
+  if (networkRegistrationGate('External Output (NDI)')) result.ndiEnabled = false;
+  return result;
+}
+function getRemoteFeatureStatus() {
+  const port = currentSettings.httpPort || 8080;
+  const gate = networkRegistrationGate('Remote Control');
+  if (gate) return { ...gate, port, ip:null, url:null, roleLinks:{} };
+  const enabled = currentSettings.remoteEnabled !== false;
+  const running = enabled && !!httpServer?.listening;
+  const ip = running ? localIp() : null;
+  return { registered:true, registrationRequired:false, enabled, running,
+    disabled:!running, port, ip, url:ip ? `http://${ip}:${port}/remote` : null,
+    authRequired:isRemoteAuthRequired(currentSettings.remoteRequireAuth),
+    selectedAdapter:currentSettings.networkAdapter || null,
+    adapters:getAllNetworkAdapters(), roleLinks:running ? makeRoleRemoteLinks() : {} };
+}
+function getNdiFeatureStatus() {
+  const gate = networkRegistrationGate('External Output (NDI)');
+  if (gate) return { ...gate, method:'none', ndiSdkActive:false, obsUrl:null,
+    vmixUrl:null, clientCount:0 };
+  const addonSt = ndiAddonStatus();
+  const active = ndiStatus === 'running' || ndiStatus === 'fallback';
+  return { registered:true, registrationRequired:false, status:ndiStatus,
+    method:ndiSdkActive ? 'ndi-sdk' : 'mjpeg', ndiSdkActive,
+    obsUrl:active ? `http://localhost:${NDI_MJPEG_PORT}/stream` : null,
+    vmixUrl:active ? `http://${localIp()}:${NDI_MJPEG_PORT}/stream` : null,
+    clientCount:mjpegClients.length, addonState:addonSt.state, addonLabel:addonSt.label,
+    sourceName:currentSettings.ndiSourceName || 'AnchorCast' };
+}
+// NETWORK_REGISTRATION_GATE_END
 
 // ── HTTP Remote Control Server ────────────────────────────────────────────────
 
@@ -2475,6 +2361,7 @@ function markRemoteActivity(req, role='admin'){
 }
 
 function getAuthorizedRemoteRole(req){
+  if (networkRegistrationGate('Remote Control')) return null;
   if(currentSettings.remoteEnabled === false) return null;
   // Session token check (QR code / URL token)
   const roleFromToken = remoteRoleForToken(getRemoteTokenFromReq(req));
@@ -2548,6 +2435,11 @@ function buildRemotePreviewPayload(){
 
 function startHttpServer(port){
   stopHttpServer();
+  const gate = networkRegistrationGate('Remote Control');
+  if (gate) {
+    mainWindow?.webContents.send('http-server-started', { ...gate, port, ip:null });
+    return gate;
+  }
   // Respect remoteEnabled setting
   if(currentSettings.remoteEnabled === false){
     console.log('[AnchorCast] Remote control disabled in settings.');
@@ -2571,6 +2463,9 @@ function startHttpServer(port){
       "connect-src 'self' http://127.0.0.1:* https://api.deepgram.com wss://api.deepgram.com wss://*.deepgram.com https://api.openai.com https://api.anthropic.com https://lrclib.net https://api.genius.com https://genius.com",
       "worker-src 'self' blob:",
     ].join('; '));
+    const access = networkRegistrationGate('Remote Control');
+    if (access) return json(res,403,access);
+    if (currentSettings.remoteEnabled === false) return json(res,403,{error:'Remote control is disabled.'});
     if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
     const url=req.url.split('?')[0];
     if(req.method==='GET'){
@@ -2711,20 +2606,41 @@ function startHttpServer(port){
     }
     json(res,404,{error:'Not found'});
   });
-  httpServer.listen(port,'0.0.0.0',()=>{
-    const ip=localIp();
-    console.log(`[AnchorCast] Remote: http://${ip}:${port}/remote`);
-    mainWindow?.webContents.send('http-server-started',{port,ip,disabled:false});
-  });
-  httpServer.on('error',e=>{
-    console.warn('[HTTP]',e.message);
-    mainWindow?.webContents.send('http-server-started',{port,ip:null,error:e.message});
+  const server = httpServer;
+  // Resolve only once the listener is bound; never report ON optimistically.
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = value => { if (!settled) { settled=true; resolve(value); } };
+    server.once('close', () => finish({ success:false, enabled:false, running:false,
+      error:'Remote start was cancelled.' }));
+    server.on('error', e => {
+      console.warn('[HTTP]',e.message);
+      if (httpServer === server) httpServer = null;
+      const result = { success:false, enabled:false, running:false, disabled:true,
+        port, ip:null, error:e.message };
+      mainWindow?.webContents.send('http-server-started',result);
+      finish(result);
+    });
+    server.listen(port,'0.0.0.0',()=>{
+      const access = networkRegistrationGate('Remote Control');
+      if (access || server !== httpServer || currentSettings.remoteEnabled === false) {
+        if (server === httpServer) stopHttpServer();
+        else { try { server.close(); } catch (_) {} }
+        return finish(access || { success:false, enabled:false, running:false, error:'Remote start was cancelled.' });
+      }
+      console.log(`[AnchorCast] Remote: http://${localIp()}:${port}/remote`);
+      const result = { success:true, ...getRemoteFeatureStatus() };
+      mainWindow?.webContents.send('http-server-started',result);
+      finish(result);
+    });
   });
 }
 function stopHttpServer(){ if(httpServer){httpServer.close();httpServer=null;} }
 function json(res,code,data){ res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data)); }
 
 function handleRemoteCmd(cmd,res,role='admin'){
+  const access = networkRegistrationGate('Remote Control');
+  if (access) return json(res,403,access);
   if(!mainWindow || (typeof mainWindow.isDestroyed === 'function' && mainWindow.isDestroyed())) return json(res,503,{error:'App not ready'});
   const action = (cmd && cmd.action) || '';
   const data = (cmd && cmd.data) || null;
@@ -3606,6 +3522,14 @@ function showNdiInfo(){
 }
 
 function showRemoteUrl(){
+  const gate = networkRegistrationGate('Remote Control');
+  if (gate) {
+    return dialog.showMessageBox(mainWindow, {
+      type:'info', title:'Registration required', message:'Remote Control requires registration.',
+      detail:'Register AnchorCast and complete activation to use this feature. You can continue using the basic features and register later from Help → Registration.',
+      buttons:['Register now','Not now'], defaultId:0, cancelId:1,
+    }).then(result => { if (result.response === 0) showRegistrationWindow(); });
+  }
   const ip=localIp();
   const port=currentSettings.httpPort||8080;
   dialog.showMessageBox(mainWindow,{
@@ -3869,7 +3793,7 @@ function loadSettings(){
   return defaultSettings();
 }
 function saveSettings(s){
-  s = { ...defaultSettings(), ...s };
+  s = restrictNetworkFeatureSettings({ ...defaultSettings(), ...s });
   s.transcriptSource = ['deepgram','local','cloud'].includes(s.transcriptSource) ? s.transcriptSource : 'local';
   s.ndiSourceName = String(s.ndiSourceName || 'AnchorCast').trim() || 'AnchorCast';
   s.remoteRequireAuth = isRemoteAuthRequired(s.remoteRequireAuth);
@@ -3899,16 +3823,23 @@ function saveSettings(s){
   } else if(!s.ndiEnabled && prevNdi){
     stopNdi();
   }
-  // FIX: Restart Whisper if model changed
-  if(s.whisperModel && s.whisperModel !== prevModel){
-    const _m = String(s.whisperModel);
-    const resolved = _m==='small'?'small.en':_m==='base'?'base.en':_m==='tiny'?'tiny.en':_m;
-    console.log(`[Whisper] Model changed: ${prevModel} → ${resolved}. Restarting...`);
-    stopWhisperServer();
-    // Small delay ensures OS releases the port before we restart
-    setTimeout(() => {
-      if (!whisperProc) startWhisperServer(resolved);
-    }, 1200);
+  // A deliberate Save selects the desired model, including a return to the
+  // previously saved value while a different, unsaved setup is running.
+  if (s.whisperModel) {
+    const selected = String(s.whisperModel);
+    const resolved = selected === 'small' ? 'small.en' : selected === 'base' ? 'base.en' : selected === 'tiny' ? 'tiny.en' : selected;
+    if (WHISPER_MODELS.some(model => model.id === resolved)) {
+      const conflictingSetup = Boolean(_whisperSetupTask?.activate && _whisperSetupTask.modelId !== resolved);
+      if (conflictingSetup) {
+        _whisperSetupTask.cancelled = true;
+        _whisperSetupService?.cancel();
+      }
+      if (selected !== prevModel || resolved !== whisperModel || conflictingSetup) {
+        // The coordinator waits for our previous child to close and supersedes
+        // older starts. Downloading an additional model does not select it.
+        void startWhisperServer(resolved);
+      }
+    }
   }
 }
 function defaultSettings(){
@@ -4047,8 +3978,12 @@ function grandioseStatus(){
 }
 
 function startMjpegServer(){
+  const gate = networkRegistrationGate('External Output (NDI)');
+  if (gate) return gate;
   if(ndiMjpegServer) return;
   ndiMjpegServer = http.createServer((req, res) => {
+    const access = networkRegistrationGate('External Output (NDI)');
+    if (access) return json(res,403,access);
     const url = req.url.split('?')[0];
     if(url === '/stream'){
       res.writeHead(200, {
@@ -4106,6 +4041,8 @@ function pushFrame(res, jpegBuf){
 }
 
 function startNdi(){
+  const gate = networkRegistrationGate('External Output (NDI)');
+  if (gate) { stopNdi(); return gate; }
   if(ndiStatus === 'running' || ndiStatus === 'starting') return;
   ndiStatus = 'starting';
   ndiSdkActive = false;
@@ -4229,62 +4166,30 @@ function stopNdi(){
 }
 
 function notifyNdiStatus(){
-  const addonSt = ndiAddonStatus();
-  const ip = localIp();
-  mainWindow?.webContents.send('ndi-status', {
-    status:      ndiStatus,
-    method:      ndiSdkActive ? 'ndi-sdk' : 'mjpeg',
-    ndiSdkActive,
-    obsUrl:      `http://localhost:${NDI_MJPEG_PORT}/stream`,
-    vmixUrl:     `http://${ip}:${NDI_MJPEG_PORT}/stream`,
-    clientCount: mjpegClients.length,
-    addonState:  addonSt.state,
-    addonLabel:  addonSt.label,
-    sourceName:  currentSettings.ndiSourceName || 'AnchorCast',
-  });
+  const info = getNdiFeatureStatus();
+  mainWindow?.webContents.send('ndi-status', info);
+  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send('ndi-status', info);
 }
 
 ipcMain.handle('ndi-start', async () => {
-  const gate = requiresRegistration('External Output (NDI)');
-  if (gate) return { error: gate.reason, blocked: true };
-  startNdi();
+  const gate = networkRegistrationGate('External Output (NDI)');
+  if (gate) return gate;
+  const result = startNdi();
+  if (result?.blocked) return result;
   await new Promise(r => setTimeout(r, 400));
-  currentSettings.ndiEnabled = true;
+  const access = networkRegistrationGate('External Output (NDI)');
+  if (access) { stopNdi(); return access; }
+  currentSettings.ndiEnabled = ndiStatus === 'running' || ndiStatus === 'fallback';
   try{ fs.mkdirSync(path.dirname(SETTINGS_FILE),{recursive:true}); fs.writeFileSync(SETTINGS_FILE,JSON.stringify(currentSettings,null,2)); }catch(e){}
-  const addonSt = ndiAddonStatus();
-  const ip = localIp();
-  return {
-    status: ndiStatus,
-    method: ndiSdkActive ? 'ndi-sdk' : 'mjpeg',
-    ndiSdkActive,
-    obsUrl:  `http://localhost:${NDI_MJPEG_PORT}/stream`,
-    vmixUrl: `http://${ip}:${NDI_MJPEG_PORT}/stream`,
-    addonState: addonSt.state,
-    addonLabel: addonSt.label,
-    sourceName: currentSettings.ndiSourceName || 'AnchorCast',
-  };
+  return { success:currentSettings.ndiEnabled, ...getNdiFeatureStatus() };
 });
 ipcMain.handle('ndi-stop', () => {
   stopNdi();
   currentSettings.ndiEnabled = false;
   try{ fs.mkdirSync(path.dirname(SETTINGS_FILE),{recursive:true}); fs.writeFileSync(SETTINGS_FILE,JSON.stringify(currentSettings,null,2)); }catch(e){}
-  return { status: ndiStatus };
+  return { success:true, ...getNdiFeatureStatus() };
 });
-ipcMain.handle('ndi-status', () => {
-  const addonSt = ndiAddonStatus();
-  const ip = localIp();
-  return {
-    status:      ndiStatus,
-    method:      ndiSdkActive ? 'ndi-sdk' : 'mjpeg',
-    ndiSdkActive,
-    obsUrl:      `http://localhost:${NDI_MJPEG_PORT}/stream`,
-    vmixUrl:     `http://${ip}:${NDI_MJPEG_PORT}/stream`,
-    clientCount: mjpegClients.length,
-    addonState:  addonSt.state,
-    addonLabel:  addonSt.label,
-    sourceName:  currentSettings.ndiSourceName || 'AnchorCast',
-  };
-});
+ipcMain.handle('ndi-status', () => getNdiFeatureStatus());
 
 // Enhanced project-verse — also triggers NDI capture on verse change
 ipcMain.handle('project-verse',(_,data)=>{
@@ -4324,7 +4229,7 @@ ipcMain.handle('get-displays',()=>
   screen.getAllDisplays().map(d=>({id:d.id,label:d.label||`Display ${d.id}`,
     bounds:d.bounds,isPrimary:d.id===screen.getPrimaryDisplay().id}))
 );
-ipcMain.handle('get-settings',()=>({ ...defaultSettings(), ...loadSettings() }));
+ipcMain.handle('get-settings',()=>restrictNetworkFeatureSettings({ ...defaultSettings(), ...loadSettings() }));
 ipcMain.handle('save-settings',(_,s,opts)=>{
   try{
     saveSettings(s);
@@ -4362,6 +4267,29 @@ ipcMain.handle('delete-transcript',(_,id)=>{
     fs.writeFileSync(TRANSCRIPTS_FILE,JSON.stringify(arr,null,2));
     return{success:true};
   }catch(e){return{success:false,error:e.message};}
+});
+
+// ── Live transcript crash-recovery buffer ──────────────────────────────────
+// Written periodically while State.isRecording is true. Overwritten each
+// time (it only ever holds the CURRENT in-progress session, not history).
+// Cleared once that session ends cleanly via save-transcript.
+ipcMain.handle('autosave-transcript', (_, data) => {
+  try {
+    fs.mkdirSync(path.dirname(TRANSCRIPT_AUTOSAVE_FILE), { recursive: true });
+    fs.writeFileSync(TRANSCRIPT_AUTOSAVE_FILE, JSON.stringify({ ...data, savedAt: new Date().toISOString() }));
+    return { success: true };
+  } catch (e) { return { success: false, error: e.message }; }
+});
+ipcMain.handle('check-transcript-autosave', () => {
+  try {
+    if (!fs.existsSync(TRANSCRIPT_AUTOSAVE_FILE)) return { found: false };
+    const data = JSON.parse(fs.readFileSync(TRANSCRIPT_AUTOSAVE_FILE, 'utf-8'));
+    return { found: true, data };
+  } catch (e) { return { found: false }; }
+});
+ipcMain.handle('clear-transcript-autosave', () => {
+  try { if (fs.existsSync(TRANSCRIPT_AUTOSAVE_FILE)) fs.unlinkSync(TRANSCRIPT_AUTOSAVE_FILE); return { success: true }; }
+  catch (e) { return { success: false, error: e.message }; }
 });
 
 // Themes
@@ -5329,9 +5257,11 @@ ipcMain.handle('get-installed-versions', async () => {
   return result;
 });
 
-// Save a Bible translation uploaded from the settings UI
-ipcMain.handle('save-bible-version', async (_, translation, data) => {
-  // KJV is always free; additional translations require registration
+// Shared core used by both the manual upload flow (save-bible-version) and
+// the in-app "Download Bible" feature — keeps the registration gate and
+// write logic in exactly one place so downloaded translations are governed
+// by the same licensing rule as manually uploaded ones.
+async function _saveBibleVersionCore(translation, data) {
   if (translation && translation.toUpperCase() !== 'KJV') {
     const gate = requiresRegistration('Additional Bible Translations');
     if (gate) return { success: false, blocked: true, error: gate.reason };
@@ -5346,9 +5276,235 @@ ipcMain.handle('save-bible-version', async (_, translation, data) => {
     let count = 0;
     try { count = Array.isArray(data) ? data.length : JSON.parse(payload).length; } catch(_) {}
     console.log(`[BibleDB] Saved ${count} ${translation} verses to ${file}`);
-    if (mainWindow) mainWindow.webContents.send('bible-versions-updated');
+    if (mainWindow) mainWindow.webContents.send('bible-versions-updated', { justImported: translation });
     return { success: true, count, verseCount: count };
   } catch(e) {
+    return { success: false, error: e.message };
+  }
+}
+
+// Save a Bible translation uploaded from the settings UI (drag/drop upload
+// and the Custom Translation paste-JSON flow both call this via
+// window.electronAPI.importTranslation).
+ipcMain.handle('save-bible-version', async (_, translation, data) => {
+  return _saveBibleVersionCore(translation, data);
+});
+
+// ── In-app "Download Bible" feature ────────────────────────────────────────
+// Fetches the translation catalog and downloads/flattens a translation
+// directly inside the app, so users don't need to run the standalone
+// download-bible.sh/.bat scripts manually. Mirrors the same pipeline those
+// scripts use (bolls.life catalog → zip → flatten → import).
+
+function _httpsGetBuffer(url, redirectsLeft = 5) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { 'User-Agent': 'AnchorCast/1.0' } }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirectsLeft > 0) {
+        res.resume();
+        const nextUrl = new URL(res.headers.location, url).toString();
+        resolve(_httpsGetBuffer(nextUrl, redirectsLeft - 1));
+        return;
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(`HTTP ${res.statusCode} fetching ${url}`));
+        return;
+      }
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve(Buffer.concat(chunks)));
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.setTimeout(30000, () => { req.destroy(); reject(new Error('Request timed out')); });
+  });
+}
+
+async function _httpsGetJson(url) {
+  const buf = await _httpsGetBuffer(url);
+  return JSON.parse(buf.toString('utf-8'));
+}
+
+// Minimal HTML entity decoder — covers what Bolls' Bible text actually uses
+// (named entities for punctuation/quotes plus numeric entities). Avoids
+// pulling in a whole HTML-entity npm package for a handful of characters.
+const _HTML_ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  ldquo: '\u201c', rdquo: '\u201d', lsquo: '\u2018', rsquo: '\u2019',
+  mdash: '\u2014', ndash: '\u2013', hellip: '\u2026',
+};
+function _decodeHtmlEntities(str) {
+  return String(str || '').replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (m, ent) => {
+    if (ent[0] === '#') {
+      const code = ent[1] === 'x' || ent[1] === 'X'
+        ? parseInt(ent.slice(2), 16)
+        : parseInt(ent.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return _HTML_ENTITIES[ent] !== undefined ? _HTML_ENTITIES[ent] : m;
+  });
+}
+
+function _cleanVerseText(value, preserveLineBreaks) {
+  let text = _decodeHtmlEntities(value == null ? '' : String(value));
+  if (preserveLineBreaks) {
+    text = text.replace(/<br\s*\/?>/gi, '\n');
+    text = text.replace(/<[^>]+>/g, '');
+    return text.split('\n').map(l => l.split(/\s+/).filter(Boolean).join(' ')).filter(Boolean).join('\n').trim();
+  }
+  text = text.replace(/<br\s*\/?>/gi, ' ');
+  text = text.replace(/<[^>]+>/g, '');
+  return text.split(/\s+/).filter(Boolean).join(' ').trim();
+}
+
+function _firstPresent(obj, keys) {
+  for (const k of keys) if (obj[k] !== undefined) return obj[k];
+  return undefined;
+}
+
+// Port of flatten_bible_json.py — detects flat-list vs nested books→chapters→
+// verses structures and normalizes both into [{b,c,v,t}, ...].
+function _flattenBibleJson(data, preserveLineBreaks = true) {
+  const out = [];
+
+  function flattenFlatList(list) {
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const book = _firstPresent(item, ['book', 'b', 'book_number', 'bookNumber']);
+      const chapter = _firstPresent(item, ['chapter', 'c', 'chapter_number', 'chapterNumber']);
+      const verse = _firstPresent(item, ['verse', 'v', 'verse_number', 'verseNumber']);
+      const text = _firstPresent(item, ['text', 't', 'content', 'verse_text', 'verseText']);
+      const b = parseInt(book, 10), c = parseInt(chapter, 10), v = parseInt(verse, 10);
+      if (!Number.isFinite(b) || !Number.isFinite(c) || !Number.isFinite(v)) continue;
+      out.push({ b, c, v, t: _cleanVerseText(text, preserveLineBreaks) });
+    }
+  }
+
+  function flattenNestedBooks(obj) {
+    const books = obj.books;
+    if (!Array.isArray(books)) throw new Error("Nested input must contain a 'books' list.");
+    books.forEach((book, bi) => {
+      if (!book || typeof book !== 'object') return;
+      let bookNumber = _firstPresent(book, ['book', 'b', 'number', 'book_number', 'bookNumber']);
+      if (bookNumber === undefined) bookNumber = bi + 1;
+      const chapters = book.chapters;
+      if (!Array.isArray(chapters)) return;
+      chapters.forEach((chapter, ci) => {
+        if (!chapter || typeof chapter !== 'object') return;
+        let chapterNumber = _firstPresent(chapter, ['chapter', 'c', 'number', 'chapter_number', 'chapterNumber']);
+        if (chapterNumber === undefined) chapterNumber = ci + 1;
+        const verses = chapter.verses;
+        if (!Array.isArray(verses)) return;
+        verses.forEach((verse, vi) => {
+          if (!verse || typeof verse !== 'object') return;
+          let verseNumber = _firstPresent(verse, ['verse', 'v', 'number', 'verse_number', 'verseNumber']);
+          if (verseNumber === undefined) verseNumber = vi + 1;
+          const text = _firstPresent(verse, ['text', 't', 'content', 'verse_text', 'verseText']);
+          out.push({
+            b: parseInt(bookNumber, 10), c: parseInt(chapterNumber, 10), v: parseInt(verseNumber, 10),
+            t: _cleanVerseText(text, preserveLineBreaks),
+          });
+        });
+      });
+    });
+  }
+
+  if (Array.isArray(data)) {
+    flattenFlatList(data);
+  } else if (data && typeof data === 'object') {
+    if (Array.isArray(data.books)) {
+      flattenNestedBooks(data);
+    } else {
+      const key = ['verses', 'data', 'results'].find(k => Array.isArray(data[k]));
+      if (key) flattenFlatList(data[key]);
+      else throw new Error('Unsupported JSON structure — expected a verse list or books→chapters→verses.');
+    }
+  } else {
+    throw new Error('Unsupported JSON structure.');
+  }
+
+  if (out.length === 0) throw new Error('No verses were found in the downloaded file.');
+  return out;
+}
+
+const BOLLS_LANGUAGES_URL = 'https://bolls.life/static/bolls/app/views/languages.json';
+const BOLLS_TRANSLATION_BASE = 'https://bolls.life/static/translations';
+
+// Auto-flatten any uploaded Bible JSON before import — handles the same
+// flat-list and nested books→chapters→verses formats as the Download Bible
+// feature. Safe to run on already-flattened AnchorCast-format data too
+// (verified idempotent: {b,c,v,t} in produces the same shape back out).
+ipcMain.handle('bible-flatten-json', async (_, data) => {
+  try {
+    const flattened = _flattenBibleJson(data, true);
+    return { success: true, data: flattened };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+});
+
+ipcMain.handle('bible-fetch-catalog', async () => {
+  try {
+    const catalog = await _httpsGetJson(BOLLS_LANGUAGES_URL);
+    const english = Array.isArray(catalog) ? catalog.find(e => e.language === 'English') : null;
+    if (!english || !Array.isArray(english.translations)) {
+      return { success: false, error: 'No English translation list was found.' };
+    }
+    const translations = english.translations
+      .map(t => ({
+        slug: String(t.short_name || '').trim(),
+        fullName: String(t.full_name || '').trim(),
+      }))
+      .filter(t => t.slug);
+    return { success: true, translations };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+});
+
+ipcMain.handle('bible-download-translation', async (_, { slug, fullName } = {}) => {
+  if (!slug) return { success: false, error: 'No translation selected.' };
+  // The Download Bible UI lives in the Settings window, NOT mainWindow — a
+  // separate BrowserWindow/webContents entirely. Sending progress events to
+  // mainWindow meant they never reached the UI that actually needed them,
+  // leaving the "Starting…" state stuck even though the download itself
+  // completed successfully server-side. Target settingsWindow directly.
+  const targetWin = () => (settingsWindow && !settingsWindow.isDestroyed()) ? settingsWindow : mainWindow;
+  const send = (line) => { const w = targetWin(); if (w) w.webContents.send('bible-download-progress', { slug, line }); };
+  const sendComplete = (payload) => { const w = targetWin(); if (w) w.webContents.send('bible-download-complete', payload); };
+  try {
+    // KJV is always free; gate everything else up front before spending
+    // any bandwidth on a download that would just get rejected at save time.
+    if (slug.toUpperCase() !== 'KJV') {
+      const gate = requiresRegistration('Additional Bible Translations');
+      if (gate) return { success: false, blocked: true, error: gate.reason };
+    }
+
+    send(`Downloading ${slug}...`);
+    const zipUrl = `${BOLLS_TRANSLATION_BASE}/${encodeURIComponent(slug)}.zip`;
+    const zipBuf = await _httpsGetBuffer(zipUrl);
+
+    send('Extracting...');
+    const zip = new AdmZip(zipBuf);
+    const jsonEntry = zip.getEntries().find(e => !e.isDirectory && /\.json$/i.test(e.entryName));
+    if (!jsonEntry) throw new Error('No JSON file was found inside the downloaded translation package.');
+    const rawJson = JSON.parse(zip.readAsText(jsonEntry));
+
+    send('Converting to AnchorCast format...');
+    const flattened = _flattenBibleJson(rawJson, true);
+
+    send('Saving...');
+    const result = await _saveBibleVersionCore(slug, flattened);
+    if (!result.success) {
+      sendComplete({ slug, success: false, error: result.error, blocked: !!result.blocked });
+      return result;
+    }
+
+    sendComplete({ slug, success: true, verseCount: result.count, fullName });
+    return { success: true, verseCount: result.count };
+  } catch (e) {
+    console.warn(`[Bible Download] ${slug} failed:`, e.message);
+    sendComplete({ slug, success: false, error: e.message });
     return { success: false, error: e.message };
   }
 });
@@ -5424,12 +5580,56 @@ let   whisperProc    = null;
 let   whisperReady   = false;
 let   whisperModel   = 'small.en'; // default model tuned for English sermons
 
-async function checkWhisperRunning() {
-  try {
-    const res = await fetch(`${WHISPER_URL}/health`, { signal: AbortSignal.timeout(1500) });
-    return res.ok;
-  } catch { return false; }
+// WHISPER_SETUP_COORDINATOR_BEGIN
+let _whisperSetupService = null;
+let _whisperSetupTask = null;
+let _whisperStartTask = null;
+let _whisperStartGeneration = 0;
+let _whisperStopping = Promise.resolve();
+let _whisperBundledCopy = null;
+
+function sendWhisperEvent(channel, data) {
+  for (const win of [mainWindow, settingsWindow]) {
+    try { if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(channel, data); }
+    catch (_) { /* A window can close during a long model download. */ }
+  }
 }
+function getWhisperSetup() {
+  if (!_whisperSetupService) _whisperSetupService = createWhisperSetup({
+    resourcesPath: process.resourcesPath, appPath: app.getAppPath(), projectRoot: path.join(__dirname, '..'),
+    userDataPath: UD, cacheFile: WHISPER_CACHE, modelDir: WHISPER_MODEL_DIR, models: WHISPER_MODELS,
+    onProgress: data => sendWhisperEvent('whisper-model-progress', data),
+  });
+  return _whisperSetupService;
+}
+async function prepareBundledWhisperModels() {
+  if (_whisperBundledCopy) return _whisperBundledCopy;
+  _whisperBundledCopy = (async () => {
+    const bundled = resolveRuntimeResource('models');
+    for (const model of WHISPER_MODELS) {
+      if (isModelInstalled(model.id) || !whisperModelFilesInstalled(bundled, model)) continue;
+      const destination = path.join(WHISPER_MODEL_DIR, model.folder);
+      // Leave existing user caches for the model loader to verify/repair. The
+      // initial copy runs only for a new folder and never follows its symlinks.
+      if (fs.existsSync(destination)) continue;
+      await fs.promises.mkdir(WHISPER_MODEL_DIR, { recursive: true });
+      await fs.promises.cp(path.join(bundled, model.folder), destination, { recursive: true, dereference: true, force: false, errorOnExist: false });
+    }
+  })();
+  try { await _whisperBundledCopy; } catch (error) { _whisperBundledCopy = null; throw error; }
+}
+async function checkWhisperRunning(expectedModel = whisperModel) {
+  if (!whisperProc) return false;
+  try {
+    const res = await fetch(`${WHISPER_URL}/health`, {
+      headers: { 'X-Whisper-Secret': WHISPER_SECRET }, signal: AbortSignal.timeout(1500),
+    });
+    if (!res.ok) return false;
+    const health = await res.json();
+    return health.status === 'ok' && health.authenticated === true && health.model === expectedModel;
+  } catch (_) { return false; }
+}
+// WHISPER_SETUP_COORDINATOR_END
 
 // Runs a callback after mainWindow's did-finish-load fires.
 // If the window is already loaded, waits `extraDelay` ms then runs.
@@ -5456,236 +5656,146 @@ function _runAfterWindowReady(fn, extraDelay = 0) {
   }
 }
 
-async function startWhisperServer(model = 'small.en') {
-  // Already running?
-  if (await checkWhisperRunning()) {
+function startWhisperServer(model = 'small.en') {
+  if (!WHISPER_MODELS.some(item => item.id === model)) return Promise.resolve(false);
+  if (_whisperStartTask) {
+    if (_whisperStartTask.model === model) return _whisperStartTask.promise;
+    stopWhisperServer();
+  } else if (whisperProc && whisperModel !== model) stopWhisperServer();
+  const task = { model, generation: _whisperStartGeneration, controller: new AbortController(), promise: null };
+  _whisperStartTask = task;
+  task.promise = startWhisperServerTask(task).catch(error => {
+    if (!task.controller.signal.aborted) sendWhisperEvent('whisper-setup-needed', {
+      reason: 'server_start_failed', model, error: 'The local speech engine could not start. Retry setup in Settings.',
+    });
+    console.warn('[Whisper] Startup failed:', error.code || 'SERVER_START_FAILED');
+    return false;
+  }).finally(() => { if (_whisperStartTask === task) _whisperStartTask = null; });
+  return task.promise;
+}
+
+async function startWhisperServerTask(task) {
+  const model = task.model;
+  const current = () => task.generation === _whisperStartGeneration && !task.controller.signal.aborted;
+  await _whisperStopping;
+  if (!current()) return false;
+  if (whisperProc && whisperModel === model && await checkWhisperRunning(model)) {
+    if (!current()) return false;
     whisperReady = true;
-    console.log('[Whisper] Server already running — ready ✓');
-    mainWindow?.webContents.send('whisper-status', { ready: true, model });
+    sendWhisperEvent('whisper-status', { ready: true, model });
     return true;
   }
-
-  // Script exists?
+  if (whisperProc) {
+    // Retry can recover an owned but unhealthy server without cancelling this
+    // new startup task or touching another program listening on the port.
+    await terminateWhisperChild(whisperProc);
+    if (!current()) return false;
+  }
   if (!fs.existsSync(WHISPER_SCRIPT)) {
-    console.log('[Whisper] whisper_server.py not found');
+    sendWhisperEvent('whisper-setup-needed', { reason: 'server_missing', model, error: 'The speech engine file is missing. Reinstall the complete AnchorCast update.' });
     return false;
   }
-
-  // ── Find Python ─────────────────────────────────────────────────────────────
-  const bundledPy    = resolveRuntimeResource('python', 'python.exe'); // Windows bundled
-  const bundledPyMac = resolveRuntimeResource('python', 'bin', 'python3'); // Mac/Linux
-
-  // Check cached Python path first (speeds up subsequent startups)
-  let cachedPy = null;
-  try {
-    const cached = fs.readFileSync(WHISPER_CACHE, 'utf-8').trim();
-    if (cached && fs.existsSync(cached)) cachedPy = cached;
-  } catch {}
-
-  // Build candidate list — cached and bundled first, then system
-  const candidates = [
-    ...(cachedPy ? [cachedPy] : []),
-    process.platform === 'win32' ? bundledPy : bundledPyMac,
-    ...(process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python']),
-  ].filter((v, i, a) => a.indexOf(v) === i); // deduplicate
-
-  const { execFileSync } = require('child_process');
-
-  let pythonExe = null;
-  for (const candidate of candidates) {
-    try {
-      execFileSync(candidate, ['-c',
-        'import sys; v=sys.version_info; exit(0 if v.major==3 and 8<=v.minor<=12 else 1)'
-      ], { timeout: 4000, windowsHide: true });
-      execFileSync(candidate, ['-c',
-        'from faster_whisper import WhisperModel'
-      ], { timeout: 6000, windowsHide: true });
-      pythonExe = candidate;
-      const label = (candidate === bundledPy || candidate === bundledPyMac)
-        ? 'bundled' : candidate === cachedPy ? 'cached' : 'system';
-      console.log(`[Whisper] Found ${label} Python: ${candidate}`);
-      // Cache for next startup
-      try { fs.writeFileSync(WHISPER_CACHE, candidate, 'utf-8'); } catch {}
-      break;
-    } catch { /* try next */ }
-  }
-
-  if (!pythonExe) {
-    // Diagnose WHY Python wasn't found so we can show the user a specific message
-    let whisperFailReason = 'no_python'; // default
-    for (const candidate of candidates) {
-      try {
-        // Can we run it at all?
-        execFileSync(candidate, ['--version'], { timeout: 3000, windowsHide: true });
-        // It runs — check version
-        try {
-          execFileSync(candidate, ['-c',
-            'import sys; v=sys.version_info; exit(0 if v.major==3 and 8<=v.minor<=12 else 1)'
-          ], { timeout: 3000, windowsHide: true });
-          // Version OK — faster_whisper must be missing
-          whisperFailReason = 'no_faster_whisper';
-        } catch {
-          // Python exists but wrong version
-          let vstr = 'unknown';
-          try {
-            const r = execFileSync(candidate, ['-c', 'import sys; print(sys.version)'],
-              { encoding: 'utf-8', timeout: 3000, windowsHide: true });
-            vstr = r.trim().split(' ')[0];
-          } catch {}
-          whisperFailReason = `wrong_version:${vstr}`;
-        }
-        break;
-      } catch { /* candidate not found at all */ }
-    }
-    console.log(`[Whisper] Setup needed — reason: ${whisperFailReason}`);
-    // Send detailed status to renderer so it can show a specific message
-    mainWindow?.webContents.send('whisper-setup-needed', {
-      reason: whisperFailReason,
-      setupBatExists: fs.existsSync(resolveRuntimeResource('setup_whisper.bat')),
-    });
+  await prepareBundledWhisperModels();
+  const runtime = await getWhisperSetup().discover({ requireWhisper: true, signal: task.controller.signal });
+  if (!current()) return false;
+  if (!runtime.ok || !isModelInstalled(model)) {
+    sendWhisperEvent('whisper-setup-needed', { ...runtime, ready: false, model, reason: runtime.ok ? 'model_not_found' : runtime.reason });
     return false;
   }
-
-  // ── Spawn the server ─────────────────────────────────────────────────────────
   whisperModel = model;
-  console.log(`[Whisper] Starting server (model: ${model})...`);
-
-  // Ensure AppData model directory exists
-  try { fs.mkdirSync(WHISPER_MODEL_DIR, { recursive: true }); } catch(_) {}
-
-  // On first run: copy bundled models from resources/models/ to AppData/WhisperModels/
-  // so models survive app updates and reinstalls without re-downloading
-  const bundledModels = resolveRuntimeResource('models');
-  if (fs.existsSync(bundledModels)) {
-    try {
-      const entries = fs.readdirSync(bundledModels);
-      for (const entry of entries) {
-        const src  = path.join(bundledModels, entry);
-        const dest = path.join(WHISPER_MODEL_DIR, entry);
-        if (!fs.existsSync(dest)) {
-          console.log(`[Whisper] Copying bundled model: ${entry}`);
-          // Recursive copy
-          const copyDir = (s, d) => {
-            fs.mkdirSync(d, { recursive: true });
-            for (const f of fs.readdirSync(s)) {
-              const sp = path.join(s, f), dp = path.join(d, f);
-              if (fs.statSync(sp).isDirectory()) copyDir(sp, dp);
-              else fs.copyFileSync(sp, dp);
-            }
-          };
-          if (fs.statSync(src).isDirectory()) copyDir(src, dest);
-          else fs.copyFileSync(src, dest);
-        }
-      }
-      console.log('[Whisper] Bundled models available at:', WHISPER_MODEL_DIR);
-    } catch(e) {
-      console.warn('[Whisper] Model copy warning:', e.message);
-    }
+  let child;
+  try {
+    child = spawn(runtime.command, [...runtime.args, WHISPER_SCRIPT,
+      '--model', model, '--port', String(WHISPER_PORT), '--model_cache_dir', WHISPER_MODEL_DIR,
+      '--secret', WHISPER_SECRET, '--local-files-only',
+    ], { stdio: ['ignore', 'pipe', 'pipe'], shell: false, detached: false, windowsHide: true, env: whisperRuntimeEnvironment() });
+  } catch (_) {
+    sendWhisperEvent('whisper-setup-needed', { reason: 'python_start_failed', model, error: 'Python could not start. Check the Python setup instructions in Settings.', guidance: runtime.guidance });
+    return false;
   }
-
-  whisperProc = spawn(pythonExe, [
-    WHISPER_SCRIPT,
-    '--model',           model,
-    '--port',            String(WHISPER_PORT),
-    '--model_cache_dir', WHISPER_MODEL_DIR,
-    '--secret',          WHISPER_SECRET,
-  ], {
-    stdio:       ['ignore', 'pipe', 'pipe'],
-    detached:    false,
-    windowsHide: true,   // suppress console window on Windows
-    // NO shell:true — we use execFile-style with full path, avoids quoting issues
+  whisperProc = child;
+  let stderr = '', failureSent = false;
+  const failed = (reason, error) => {
+    if (failureSent || !current()) return;
+    failureSent = true;
+    sendWhisperEvent('whisper-setup-needed', { reason, error, model, guidance: runtime.guidance });
+  };
+  child.stdout?.on('data', data => process.stdout.write('[Whisper] ' + data));
+  child.stderr?.on('data', data => { stderr = (stderr + String(data)).slice(-8192); });
+  child.on('error', () => {
+    if (whisperProc !== child) return;
+    whisperProc = null; whisperReady = false;
+    failed('python_start_failed', 'Python could not start. Choose Retry Setup in Settings.');
+    if (current()) sendWhisperEvent('whisper-status', { ready: false, model });
   });
-
-  let _whisperStderr = '';
-  whisperProc.stdout.on('data', d => process.stdout.write('[Whisper] ' + d));
-  whisperProc.stderr.on('data', d => {
-    const line = String(d);
-    _whisperStderr += line;
-    process.stderr.write('[Whisper] ' + line);
-  });
-  whisperProc.on('error', e => {
-    console.warn('[Whisper] Failed to start process:', e.message);
-    whisperReady = false; whisperProc = null;
-  });
-  whisperProc.on('exit', (code) => {
-    whisperReady = false;
-    whisperProc  = null;
-    if (code !== 0 && code !== null) {
-      console.log(`[Whisper] Server exited (code ${code})`);
-      // Detect model-not-found vs other errors
-      if (_whisperStderr.includes('MARKER:model_not_found') ||
-          _whisperStderr.includes('No such file') ||
-          _whisperStderr.includes('model_not_found')) {
-        mainWindow?.webContents.send('whisper-setup-needed', {
-          reason: 'model_not_found',
-          model: whisperModel,
-          setupBatExists: fs.existsSync(resolveRuntimeResource('setup_whisper.bat')),
-        });
-      } else if (_whisperStderr.includes('ctranslate2.dll') ||
-                 _whisperStderr.includes('one of its dependencies') ||
-                 _whisperStderr.includes('msvcp140') ||
-                 _whisperStderr.includes('vcruntime140')) {
-        // ctranslate2 failed to load — VC++ runtime DLLs are missing
-        mainWindow?.webContents.send('whisper-setup-needed', {
-          reason: 'missing_vcredist',
-          setupBatExists: fs.existsSync(resolveRuntimeResource('setup_whisper.bat')),
-        });
-      }
+  child.on('close', code => {
+    // A delayed close from a stopped child must not clear its replacement.
+    if (whisperProc !== child) return;
+    whisperProc = null; whisperReady = false;
+    if (current() && code !== 0) {
+      const vc = process.platform === 'win32' && /ctranslate2\.dll|msvcp140|vcruntime140|DLL load failed/i.test(stderr);
+      const missingModel = /MARKER:model_not_found|local_files_only|snapshot.*not found/i.test(stderr);
+      failed(vc ? 'missing_vcredist' : missingModel ? 'model_not_found' : 'server_start_failed',
+        vc ? 'Install the Microsoft Visual C++ x64 Runtime, then retry setup.'
+        : 'The local speech engine stopped before it was ready. Open Settings and retry setup to verify Python and the model.');
     }
-    mainWindow?.webContents.send('whisper-status', { ready: false });
-    _whisperStderr = '';
+    if (current()) sendWhisperEvent('whisper-status', { ready: false, model });
   });
-
-  // ── Wait for server to be ready (model load can take 10–30s first time) ─────
-  console.log('[Whisper] Waiting for model to load...');
-  const deadline = Date.now() + 90000; // 90s max
-  while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 2000));
-    if (!whisperProc) { console.warn('[Whisper] Process died during startup'); return false; }
-    if (await checkWhisperRunning()) {
+  const deadline = Date.now() + 90000;
+  while (current() && whisperProc === child && Date.now() < deadline) {
+    if (await checkWhisperRunning(model) && current() && whisperProc === child) {
       whisperReady = true;
-      console.log('[Whisper] Ready ✓ — local transcription active');
-      mainWindow?.webContents.send('whisper-status', { ready: true, model });
+      sendWhisperEvent('whisper-status', { ready: true, model });
       return true;
     }
+    await new Promise(resolve => setTimeout(resolve, 250));
   }
-
-  console.warn('[Whisper] Timed out waiting for server');
-  // If the process already died, it may have sent whisper-setup-needed via exit handler
-  // If still running but not responding, kill it and show model error
-  if (whisperProc && !whisperProc.killed) {
-    try { whisperProc.kill(); } catch(_) {}
-    whisperProc = null;
-    mainWindow?.webContents.send('whisper-setup-needed', {
-      reason: 'model_not_found',
-      model: whisperModel,
-      setupBatExists: fs.existsSync(resolveRuntimeResource('setup_whisper.bat')),
-    });
+  if (current() && whisperProc === child) {
+    failed('server_timeout', 'The speech model did not become ready within 90 seconds. Choose a smaller model or retry setup.');
+    stopWhisperServer();
   }
   return false;
 }
 
 function stopWhisperServer() {
+  const wasReady = whisperReady;
+  _whisperStartGeneration++;
+  _whisperStartTask?.controller.abort();
+  _whisperStartTask = null;
   whisperReady = false;
-  if (whisperProc) {
-    const proc = whisperProc;
-    whisperProc = null;
-    try { proc.kill('SIGTERM'); } catch(_) {}
-    setTimeout(() => { try { proc.kill('SIGKILL'); } catch(_) {} }, 1500);
+  const child = whisperProc;
+  if (!child) {
+    if (wasReady) sendWhisperEvent('whisper-status', { ready: false, model: whisperModel });
+    return _whisperStopping;
   }
-  if (process.platform !== 'win32') {
-    try {
-      const { execSync } = require('child_process');
-      execSync('pkill -f whisper_server.py 2>/dev/null || true', { timeout: 3000 });
-      execSync(`lsof -ti:${WHISPER_PORT} | xargs kill -9 2>/dev/null || true`, { timeout: 3000 });
-    } catch(_) {}
+  return terminateWhisperChild(child);
+}
+
+function terminateWhisperChild(child) {
+  if (whisperProc === child) {
+    whisperProc = null; whisperReady = false;
+    sendWhisperEvent('whisper-status', { ready: false, model: whisperModel });
   }
+  _whisperStopping = new Promise(resolve => {
+    let finished = false, forceTimer, deadline;
+    const done = () => {
+      if (finished) return; finished = true;
+      clearTimeout(forceTimer); clearTimeout(deadline);
+      child.removeListener('close', done); resolve();
+    };
+    child.once('close', done);
+    forceTimer = setTimeout(() => { try { child.kill('SIGKILL'); } catch (_) {} }, 1200);
+    deadline = setTimeout(done, 2500);
+    forceTimer.unref?.(); deadline.unref?.();
+    try { child.kill('SIGTERM'); } catch (_) { done(); }
+  });
+  return _whisperStopping;
 }
 
 ipcMain.handle('whisper-status',  () => ({ ready: whisperReady, model: whisperModel }));
 ipcMain.handle('whisper-start',   async (_, model) => {
-  const gate = requiresRegistration('AI Transcription');
-  if (gate) return { ready: false, blocked: true, error: gate.reason };
+  const gate = getTranscriptionRegistrationBlock();
+  if (gate) return { ready: false, ...gate };
   // Auto-migrate multilingual models to English-only variants (better accuracy for sermons)
   const _m = String(model || 'small.en');
   const resolvedModel = _m === 'small' ? 'small.en'
@@ -5699,6 +5809,8 @@ ipcMain.handle('whisper-stop',    () => { stopWhisperServer(); return { ready: f
 // Reinforcement: when detection identifies a verse, inject its text into Whisper's context
 // so subsequent transcription chunks are biased toward that passage's vocabulary.
 ipcMain.handle('whisper-reinforce', async (_, { text, ttl = 30 } = {}) => {
+  const gate = getTranscriptionRegistrationBlock();
+  if (gate) return { ok: false, ...gate };
   if (!whisperReady || !text) return { ok: false };
   try {
     const res = await fetch(`${WHISPER_URL}/reinforce`, {
@@ -5721,223 +5833,81 @@ ipcMain.handle('get-whisper-models', () => {
   }));
 });
 
-// Download a specific model into WHISPER_MODEL_DIR
-let _modelDownloadProc = null;
-ipcMain.handle('download-whisper-model', async (_, modelId) => {
-  const info = WHISPER_MODELS.find(x => x.id === modelId);
-  if (!info) return { ok: false, error: 'Unknown model: ' + modelId };
-  if (isModelInstalled(modelId)) return { ok: true, already: true };
-
-  const pythonExe = resolveRuntimeResource('python', 'python.exe');
-  if (!fs.existsSync(pythonExe)) return { ok: false, error: 'Python not found' };
-
-  try { fs.mkdirSync(WHISPER_MODEL_DIR, { recursive: true }); } catch(_) {}
-
-  // Download model using Python in background — sends progress via IPC
-  const script = `
-import sys
-from faster_whisper import WhisperModel
-print(f'Downloading {sys.argv[1]}...', flush=True)
-WhisperModel(sys.argv[1], device='cpu', compute_type='int8', download_root=sys.argv[2])
-print('DONE', flush=True)
-`.trim();
-
-  return new Promise((resolve) => {
-    const proc = spawn(pythonExe, ['-c', script, modelId, WHISPER_MODEL_DIR], {
-      windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']
-    });
-    _modelDownloadProc = proc;
-
-    proc.stdout.on('data', d => {
-      const line = String(d).trim();
-      mainWindow?.webContents.send('whisper-model-progress', { modelId, line });
-    });
-    proc.stderr.on('data', d => {
-      const line = String(d).trim();
-      if (line) mainWindow?.webContents.send('whisper-model-progress', { modelId, line });
-    });
-    proc.on('exit', code => {
-      _modelDownloadProc = null;
-      const installed = isModelInstalled(modelId);
-      mainWindow?.webContents.send('whisper-model-downloaded', { modelId, success: installed });
-      resolve({ ok: installed });
-    });
-    proc.on('error', e => {
-      _modelDownloadProc = null;
-      resolve({ ok: false, error: e.message });
-    });
-  });
-});
-
-ipcMain.handle('whisper-diagnostics', () => {
-  const bundledPyWin = resolveRuntimeResource('python', 'python.exe');
-  const bundledPyNix = resolveRuntimeResource('python', 'bin', 'python3');
-  const setupBatPath = resolveRuntimeResource('setup_whisper.bat');
-  return {
-    ready: whisperReady,
-    model: whisperModel,
-    script: WHISPER_SCRIPT,
-    scriptExists: fs.existsSync(WHISPER_SCRIPT),
-    bundledPyWin,
-    bundledPyWinExists: fs.existsSync(bundledPyWin),
-    bundledPyNix,
-    bundledPyNixExists: fs.existsSync(bundledPyNix),
-    setupBatPath,
-    setupBatExists: fs.existsSync(setupBatPath),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath()
-  };
-});
-
-// Trigger setup_whisper.bat from within the app (e.g. when Python not found at startup)
-ipcMain.handle('run-whisper-setup', async () => {
-  // Check if bundled Python exists — use it directly instead of setup_whisper.bat
-  const bundledPy = resolveRuntimeResource('python', 'python.exe');
-  const hasBundledPy = fs.existsSync(bundledPy);
-
-  if (hasBundledPy) {
-    // Python is bundled — just download the missing model directly, no console window
-    const modelDir = WHISPER_MODEL_DIR;
-    try { fs.mkdirSync(modelDir, { recursive: true }); } catch(_) {}
-
-    // Write a silent Python script to download the model
-    const scriptPath = path.join(app.getPath('temp'), 'ac_get_model.py');
-    const script = [
-      "import os, warnings, logging",
-      "os.environ['HF_HUB_DISABLE_SYMLINKS_WARNING'] = '1'",
-      "os.environ['HF_HUB_DISABLE_PROGRESS_BARS'] = '1'",
-      "os.environ['HF_TOKEN'] = ''",
-      "warnings.filterwarnings('ignore')",
-      "logging.disable(logging.CRITICAL)",
-      "from faster_whisper import WhisperModel",
-      `d = r'${modelDir}'`,
-      "import sys",
-      "model_id = sys.argv[1] if len(sys.argv) > 1 else 'small.en'",
-      "os.makedirs(d, exist_ok=True)",
-      "WhisperModel(model_id, device='cpu', compute_type='int8', download_root=d)",
-      "print('MODEL_READY', flush=True)",
-    ].join('\n');
-
-    fs.writeFileSync(scriptPath, script, 'utf-8');
-
-    return new Promise((resolve) => {
-      const proc = spawn(bundledPy, ['-W', 'ignore', scriptPath, whisperModel || 'small.en'], {
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-
-      let output = '';
-      proc.stdout.on('data', d => {
-        output += String(d);
-        mainWindow?.webContents.send('whisper-model-progress', {
-          modelId: whisperModel || 'small.en',
-          line: String(d).trim()
-        });
-      });
-      proc.stderr.on('data', d => {
-        const line = String(d).trim();
-        if (line && !line.includes('UserWarning') && !line.includes('HF_TOKEN') && !line.includes('symlink')) {
-          mainWindow?.webContents.send('whisper-model-progress', {
-            modelId: whisperModel || 'small.en',
-            line
-          });
-        }
-      });
-
-      proc.on('exit', (code) => {
-        try { fs.unlinkSync(scriptPath); } catch(_) {}
-        if (code === 0 || output.includes('MODEL_READY')) {
-          startWhisperServer(whisperModel).then(() => {
-            mainWindow?.webContents.send('whisper-setup-result', {
-              success: true,
-              message: 'Whisper is ready! Restarting AnchorCast...'
-            });
-            setTimeout(() => { app.relaunch(); app.exit(0); }, 1500);
-          });
-          resolve({ ok: true });
-        } else {
-          resolve({ ok: false, error: `Model download failed (code ${code})` });
-        }
-      });
-
-      proc.on('error', e => {
-        try { fs.unlinkSync(scriptPath); } catch(_) {}
-        resolve({ ok: false, error: e.message });
-      });
-    });
-  }
-
-  // Fallback: no bundled Python — run setup_whisper.bat
-  const setupBat = resolveRuntimeResource('setup_whisper.bat');
-  if (!fs.existsSync(setupBat)) {
-    return { ok: false, error: 'Python not found and setup_whisper.bat missing. Please reinstall AnchorCast.' };
-  }
-
-  const setupDir = path.dirname(setupBat);
-  const successFlag = path.join(setupDir, 'whisper_setup_complete.flag');
-  const restartFlag = path.join(setupDir, 'whisper_restart_pending.flag');
-  try { fs.unlinkSync(successFlag); } catch(_) {}
-  try { fs.unlinkSync(restartFlag); } catch(_) {}
-
+// WHISPER_SETUP_IPC_BEGIN
+function trustedWhisperSetupSender(event) {
   try {
-    const proc = spawn('cmd.exe', ['/c', 'start', 'AnchorCast - Whisper Setup', '/wait', 'cmd.exe', '/c', setupBat], {
-      detached: true, shell: false, windowsHide: false,
-    });
+    const win = [mainWindow, settingsWindow].find(item => item && !item.isDestroyed() && item.webContents === event?.sender);
+    if (!win || !event.senderFrame || event.senderFrame !== win.webContents.mainFrame) return false;
+    const url = new URL(event.senderFrame.url);
+    if (rendererPort) return url.origin === `http://127.0.0.1:${rendererPort}` && ['/index.html', '/settings.html'].includes(url.pathname);
+    if (url.protocol !== 'file:') return false;
+    const file = require('node:url').fileURLToPath(url);
+    return ['index.html', 'settings.html'].some(name => path.resolve(file) === path.join(__dirname, 'renderer', name));
+  } catch (_) { return false; }
+}
 
-    // Poll every 2 seconds for flag files written by setup_whisper.bat
-    const pollInterval = setInterval(() => {
-      if (fs.existsSync(successFlag)) {
-        clearInterval(pollInterval);
-        try { fs.unlinkSync(successFlag); } catch(_) {}
-        // Setup succeeded — start whisper server then tell renderer to restart app
-        startWhisperServer(whisperModel).then(() => {
-          mainWindow?.webContents.send('whisper-setup-result', {
-            success: true,
-            message: 'Whisper is ready! Restarting AnchorCast...'
-          });
-          // Restart the app after 1.5s so user sees the message
-          setTimeout(() => {
-            app.relaunch();
-            app.exit(0);
-          }, 1500);
-        });
-      } else if (fs.existsSync(restartFlag)) {
-        clearInterval(pollInterval);
-        try { fs.unlinkSync(restartFlag); } catch(_) {}
-        // VC++ was just installed — need Windows restart
-        mainWindow?.webContents.send('whisper-setup-result', {
-          success: false,
-          needsWindowsRestart: true,
-          message: 'Visual C++ was installed. Please restart Windows, then AnchorCast will complete setup automatically.'
-        });
+async function runWhisperSetup(modelId, startServer) {
+  const service = getWhisperSetup();
+  if (_whisperSetupTask || service.hasActiveTask()) return { ok: false, reason: 'busy', error: 'Whisper setup is already running. Wait for it to finish or choose Cancel Setup.' };
+  const task = { modelId, activate: startServer, cancelled: false, startingServer: false, promise: null };
+  _whisperSetupTask = task;
+  task.promise = (async () => {
+    let result;
+    try {
+      await prepareBundledWhisperModels();
+      result = task.cancelled ? { ok: false, reason: 'cancelled', error: 'Whisper setup cancelled.' } : await service.ensureModel(modelId);
+      if (result.ok && startServer && !task.cancelled) {
+        task.startingServer = true;
+        sendWhisperEvent('whisper-model-progress', { modelId, phase: 'starting', line: 'Loading the speech model and checking the local engine…' });
+        const ready = await startWhisperServer(modelId);
+        result = ready ? { ...result, ready: true, message: 'Local Whisper is ready. No restart is needed.' }
+          : { ok: false, modelId, reason: 'server_start_failed', error: 'The model is installed, but the speech engine could not start. Check the setup instructions or choose a smaller model in Settings.', guidance: service.getDiagnostics().guidance };
       }
-    }, 2000);
+      if (task.cancelled) result = { ok: false, modelId, reason: 'cancelled', cancelled: true, error: 'Whisper setup cancelled. You can retry when ready.' };
+    } catch (_) {
+      result = { ok: false, modelId, reason: 'setup_failed', error: 'Whisper setup could not finish. Check that the app data folder is writable, then retry.' };
+    }
+    result = { ...result, modelId };
+    if (_whisperSetupTask === task) _whisperSetupTask = null;
+    sendWhisperEvent('whisper-model-downloaded', { modelId, success: result.ok === true, error: result.error });
+    if (startServer) sendWhisperEvent('whisper-setup-result', { ...result, success: result.ok === true });
+    return result;
+  })();
+  return task.promise;
+}
 
-    // Stop polling after 15 minutes regardless
-    setTimeout(() => clearInterval(pollInterval), 15 * 60 * 1000);
-
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, error: e.message };
-  }
+ipcMain.handle('download-whisper-model', async (event, modelId) => {
+  if (!trustedWhisperSetupSender(event)) return { ok: false, error: 'Open Whisper setup from the main window or Settings.' };
+  if (!WHISPER_MODELS.some(model => model.id === modelId)) return { ok: false, reason: 'unknown_model', error: 'Choose a supported Whisper model.' };
+  return runWhisperSetup(modelId, false);
 });
 
-// On startup: check if a restart-pending flag exists and re-run setup automatically
-(async () => {
-  const setupBat = resolveRuntimeResource('setup_whisper.bat');
-  const setupDir = path.dirname(setupBat);
-  const restartFlag = path.join(setupDir, 'whisper_restart_pending.flag');
-  if (fs.existsSync(restartFlag)) {
-    try { fs.unlinkSync(restartFlag); } catch(_) {}
-    console.log('[Whisper] Restart-pending flag found — re-running setup after VC++ install...');
-    setTimeout(() => {
-      spawn('cmd.exe', ['/c', 'start', 'AnchorCast - Whisper Setup', '/wait', 'cmd.exe', '/c', setupBat], {
-        detached: true, shell: false, windowsHide: false,
-      });
-    }, 3000); // wait for app to fully load first
-  }
-})();
+ipcMain.handle('whisper-diagnostics', async () => {
+  const service = getWhisperSetup();
+  const status = service.hasActiveTask() || _whisperSetupTask ? service.getDiagnostics() : await service.inspect(whisperModel);
+  return { ...status, ready: whisperReady, model: whisperModel, modelInstalled: isModelInstalled(whisperModel), setupAvailable: true, platform: process.platform, arch: process.arch };
+});
 
+ipcMain.handle('run-whisper-setup', async (event, requestedModel) => {
+  if (!trustedWhisperSetupSender(event)) return { ok: false, error: 'Open Whisper setup from the main window or Settings.' };
+  const modelId = requestedModel || currentSettings.whisperModel || whisperModel;
+  if (!WHISPER_MODELS.some(model => model.id === modelId)) return { ok: false, reason: 'unknown_model', error: 'Choose a supported Whisper model.' };
+  return runWhisperSetup(modelId, true);
+});
+
+ipcMain.handle('cancel-whisper-setup', async event => {
+  if (!trustedWhisperSetupSender(event)) return { ok: false, error: 'Open Whisper setup from the main window or Settings.' };
+  const task = _whisperSetupTask;
+  if (!task) return { ok: true, cancelled: false };
+  task.cancelled = true;
+  getWhisperSetup().cancel();
+  if (task.startingServer) await stopWhisperServer();
+  const result = await task.promise;
+  return { ok: true, cancelled: result.reason === 'cancelled' };
+});
+// Old Windows restart flags are no longer executed. Setup and retry use the
+// same direct-Python workflow on Windows, macOS and Linux.
+// WHISPER_SETUP_IPC_END
 
 let whisperSource = 'local'; // 'deepgram' | 'local' | 'cloud'
 ipcMain.handle('set-whisper-source', (_, src) => {
@@ -5960,17 +5930,18 @@ let pcmQueue        = [];
 
 // ── PCM pipeline tuning for small.en on CPU ──────────────────────────────────
 // CHUNK SIZE: 4.5s gives Whisper complete sentences with enough context.
-//   Too short (< 3s) → incomplete sentences → more errors and confusion.
-//   Too long (> 6s)  → latency too high for live use.
+//   Shorter chunks (3.5s) fragment phrases mid-sentence and WRECK accuracy —
+//   "One verse one and two" became "Book of Hebrews chapters". Keep at 4.5s.
 // OVERLAP: 0.75s catches boundary words without over-suppressing new content.
-//   Too much overlap (> 1s) → stitching drops valid new lines.
 // RMS GATE: 180 = quiet room background noise threshold.
 //   Raise to 300+ if the mic picks up PA system hum.
 const PCM_FLUSH_SECONDS    = 4.5;
 const PCM_OVERLAP_SECONDS  = 0.75;
 const PCM_MIN_RMS          = 180;
 const PCM_MIN_ACTIVE_RATIO = 0.012;
-const PCM_MAX_QUEUE_CHUNKS = 3;
+// Drop backlog fast — if CPU falls behind, skip old audio rather than lag further.
+// This helps latency WITHOUT hurting accuracy (it only discards stale queued audio).
+const PCM_MAX_QUEUE_CHUNKS = 2;
 
 let lastTranscriptSent = '';
 let lastTranscriptWords = [];
@@ -6017,7 +5988,23 @@ function stitchTranscriptFragment(text) {
   return stitched;
 }
 
+function clearBlockedTranscriptionAudio() {
+  // Do not reset pcmTranscribing here: an already-running request must finish
+  // before another worker can start. Its result is checked again before emit.
+  pcmChunks = [];
+  pcmOverlap = [];
+  pcmTotalSamples = 0;
+  pcmQueue = [];
+  lastTranscriptSent = '';
+  lastTranscriptWords = [];
+}
+
 ipcMain.handle('push-audio-pcm', async (_, pcmBuffer) => {
+  const gate = getTranscriptionRegistrationBlock();
+  if (gate) {
+    clearBlockedTranscriptionAudio();
+    return gate;
+  }
   if (!pcmBuffer) return;
   const int16 = new Int16Array(pcmBuffer);
   pcmChunks.push(int16);
@@ -6056,6 +6043,11 @@ ipcMain.handle('push-audio-pcm', async (_, pcmBuffer) => {
 });
 
 async function processNextChunk() {
+  if (getTranscriptionRegistrationBlock()) {
+    clearBlockedTranscriptionAudio();
+    pcmTranscribing = false;
+    return;
+  }
   if (pcmQueue.length === 0) { pcmTranscribing = false; return; }
 
   pcmTranscribing = true;
@@ -6132,6 +6124,12 @@ async function processNextChunk() {
       mainWindow?.webContents.send('transcript-no-key');
     }
 
+    // Registration can change while a provider request is in flight.
+    if (getTranscriptionRegistrationBlock()) {
+      clearBlockedTranscriptionAudio();
+      pcmTranscribing = false;
+      return;
+    }
     if (text && text.length > 1) {
       const stitched = stitchTranscriptFragment(text);
       if (stitched && shouldEmitTranscript(stitched)) {
@@ -6154,6 +6152,18 @@ function normalizeTranscriptText(text) {
     [/\bpsalms\b/gi, 'Psalms'],
     [/\bpsalm\b/gi, 'Psalm'],
     [/\brevelations\b/gi, 'Revelation'],
+    // ── Book name mishears (singular/plural, common Whisper errors) ──
+    [/\bbook of hebrew\b/gi, 'book of Hebrews'],
+    [/\bhebrew chapter\b/gi, 'Hebrews chapter'],
+    [/\bthe hebrew\b(?!\s+(?:language|people|nation|text|word|bible))/gi, 'the Hebrews'],
+    [/\bproverb chapter\b/gi, 'Proverbs chapter'],
+    [/\broman chapter\b/gi, 'Romans chapter'],
+    [/\bgalatian chapter\b/gi, 'Galatians chapter'],
+    [/\bephesian chapter\b/gi, 'Ephesians chapter'],
+    [/\bcolossian chapter\b/gi, 'Colossians chapter'],
+    [/\bphilippian chapter\b/gi, 'Philippians chapter'],
+    [/\bcorinthian chapter\b/gi, 'Corinthians chapter'],
+    [/\bthessalonian chapter\b/gi, 'Thessalonians chapter'],
     // ── Biblical word confusions that Whisper commonly mishears ──
     [/\bshall not watch\b/gi, 'shall not want'],
     [/\bshall not wash\b/gi, 'shall not want'],
@@ -6249,8 +6259,102 @@ function normalizeTranscriptText(text) {
     [/\bproverbs chapter four verse.*five to seven\b/gi, 'Proverbs 4:7'],
     [/\bpsalm 71 verse 31\b/gi, 'Psalm 71:21'],  // likely mishear of 71:21
     [/\bgenesis 1.*28\b/gi, 'Genesis 1:28'],
+    // Strip microphone/tech troubleshooting noise that occurs after service
+    [/\bchris got trees got\b.{0,50}/gi, ''],
+    [/\bhe'?s got \d\.?\s*/gi, ''],
+    [/\b(bb\s*){3,}/gi, ''],  // strip "bb bb bb" stutter loops from mic feedback
+    [/\b(praise god\.?\s*){3,}/gi, 'Praise God. '],
+    // Corrections from Sunday service — Psalm 1, Job 22, Isaiah 30, Romans 8
+    [/\bare you sick me\b/gi, 'are you seeking me'],
+    [/\bwhere you sick me\b/gi, 'when you seek me'],
+    [/\bwhen you seek me, are you sick me\b/gi, 'when you seek me wholeheartedly'],
+    [/\byou will fight him\b/gi, 'you will find him'],
+    [/\bwe will fight him\b/gi, 'we will find him'],
+    [/\bwhen we seek him.*fight him\b/gi, 'when we seek him we will find him'],
+    [/\bart pizza\b/gi, 'is his delight'],
+    [/\bin the seat of discomfort\b/gi, 'in the seat of the scornful'],
+    [/\bthe seat of discomfort\b/gi, 'the seat of the scornful'],
+    [/\bwalketh not in the council\b/gi, 'walketh not in the counsel'],
+    [/\bpsalm 92 verse 20 to 14\b/gi, 'Psalm 92 verses 12 to 14'],
+    [/\bisaiah.*chapter ten two\b/gi, 'Isaiah 30:21'],
+    [/\bchapter ten two\b/gi, 'Isaiah 30:21'],
+    [/\bromans chapter five.*chapter eight.*sixteen\b/gi, 'Romans 8:15-16'],
+    [/\bromans chapter.*eight or sixteen\b/gi, 'Romans 8:15-16'],
+    [/\bspirit of an ocean\b/gi, 'spirit of adoption'],
+    [/\bspirit you receive is a spirit of an ocean\b/gi, 'spirit of adoption whereby we cry Abba Father'],
+    [/\bjob.*verse 21\b/gi, 'Job 22:21'],
+    [/\bacquaint yourself.*with him.*be at peace\b/gi, 'acquaint yourself with him and be at peace'],
+    [/\banthea.*anthea peace\b/gi, 'and he shall be at peace'],
+    [/\blaid open your heart\b/gi, 'lay up his words in your heart'],
+    [/\byou have forsaken your first love\b/gi, 'thou hast left thy first love'],
+    [/\byou are sick missus yali\b/gi, 'you seek me wholeheartedly'],
+    [/\bin old age.*fresh and flourish\b/gi, 'in old age they shall be fat and flourishing'],
+    [/\bthe blessings are the reward of a deeper relationship\b/gi, 'the blessing is the reward of a deeper relationship with God'],
+    // Romans 6-8 teaching corrections
+    [/\bthe wages of cbnx\b/gi, 'the wages of sin'],
+    [/\bwages of cbn\b/gi, 'wages of sin'],
+    [/\bto those who are in crisis\b/gi, 'to those who are in Christ'],
+    [/\bthose who are in crisis\b/gi, 'those who are in Christ'],
+    [/\bin crisis jesus\b/gi, 'in Christ Jesus'],
+    [/\bbody of text\b/gi, 'body of death'],
+    [/\bthis body of text\b/gi, 'this body of death'],
+    [/\bwretched bird\b/gi, 'wretched man'],
+    [/\buncle wretched brother\b/gi, 'O wretched man'],
+    [/\bno more than they\b/gi, 'no condemnation'],
+    [/\bno more manipulation\b/gi, 'no condemnation'],
+    [/\bset me free.*from the power of sin and death\b/gi, 'made me free from the law of sin and death'],
+    [/\bfaith covered by hearing\b/gi, 'faith cometh by hearing'],
+    [/\bfaith comes by hearing and hearing\b/gi, 'faith cometh by hearing, and hearing by the word of God'],
+    [/\bjustification by faith.*filtering over sick\b/gi, 'justification by faith and victory over sin'],
+    [/\bseed shall no longer reign\b/gi, 'sin shall no longer reign'],
+    [/\bsin shall no longer have dominion\b/gi, 'sin shall not have dominion over you'],
+    [/\bdead to the law.*through the body of christ\b/gi, 'become dead to the law by the body of Christ'],
+    [/\blet your mind be renewed\b/gi, 'be ye transformed by the renewing of your mind'],
+    [/\bcarnally minded.*cannot please go\b/gi, 'carnally minded cannot please God'],
+    [/\bnobody that is carnally minded\b/gi, 'they that are in the flesh cannot please God'],
+    // Hebrews 1:1-2 teaching corrections
+    [/\bgod has been spoken\b/gi, 'God spake in time past'],
+    [/\bin the past, god.*spoken.*by prophet\b/gi, 'God who at sundry times spake in time past unto the fathers by the prophets'],
+    [/\bin this last days is speaking.*by his son\b/gi, 'hath in these last days spoken unto us by his Son'],
+    [/\bgod in this last days is speaking\b/gi, 'hath in these last days spoken unto us by his Son'],
+    [/\bwhom we are appointed the heirs of all things\b/gi, 'whom he hath appointed heir of all things'],
+    [/\bpause be at a point in the ears of\b/gi, 'appointed heir of all things'],
+    [/\bappoint(?:ed|ing) in the ears of\b/gi, 'appointed heir of all things'],
+    [/\bthe heirs of all things\b/gi, 'appointed heir of all things'],
+    [/\btwin of man,? or things\b/gi, 'in divers manners'],
+    [/\bin divers manner\b/gi, 'in divers manners'],
+    [/\bby whom he also made the wood\b/gi, 'by whom also he made the worlds'],
+    [/\bby whom he also made the world\b/gi, 'by whom also he made the worlds'],
+    [/\bhe also made the wood\b/gi, 'he made the worlds'],
+    // John 16:13 — "Spirit of truth" mishears
+    [/\bspirit of fruit\b/gi, 'Spirit of truth'],
+    [/\bspirit of truth (?:be gone|will come|is gone|we go|will go)\b/gi, 'Spirit of truth is come'],
+    [/\bwhen the spirit of (?:truth|fruit)\b.*\b(?:come|gone|go)\b/gi, 'when the Spirit of truth is come'],
+    [/\bguide you into our truth\b/gi, 'guide you into all truth'],
+    [/\bbite you into our truth\b/gi, 'guide you into all truth'],
+    [/\binvite you into our truth\b/gi, 'guide you into all truth'],
+    [/\bwe invite you into (?:our|all) truth\b/gi, 'he will guide you into all truth'],
+    [/\bif we (?:guide|bite|invite) you into (?:our|all) truth\b/gi, 'he will guide you into all truth'],
+    // Hebrews 1:2 additional mishears
+    [/\bappointed the heirs of all these\b/gi, 'appointed heir of all things'],
+    [/\bheirs of all these by whom\b/gi, 'appointed heir of all things, by whom'],
+    [/\bto us by song\b/gi, 'unto us by his Son'],
+    [/\bspeaking through his son to us by song\b/gi, 'spoken unto us by his Son'],
   ];
   for (const [pattern, replacement] of fixes) out = out.replace(pattern, replacement);
+
+  // ── Normalize spoken ordinal book prefixes: "second Corinthians" / "second,
+  // Corinthians" (comma from a mid-sentence stumble) → "2 Corinthians", so the
+  // verbal reference converter recognizes the book at all.
+  out = out
+    .replace(/\bfirst,?\s+(Corinthians|Peter|John|Timothy|Thessalonians|Samuel|Kings|Chronicles)\b/gi, '1 $1')
+    .replace(/\bsecond,?\s+(Corinthians|Peter|John|Timothy|Thessalonians|Samuel|Kings|Chronicles)\b/gi, '2 $1')
+    .replace(/\bthird,?\s+(John)\b/gi, '3 $1');
+
+  // ── Collapse a stuttered/repeated number word before verbal ref parsing.
+  // e.g. "chapter five five verse seven" (preacher repeated himself) would
+  // otherwise parse as chapter 5 verse 5, losing "verse seven" entirely.
+  out = out.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s+\1\b/gi, '$1');
 
   // ── Verbal verse reference conversion: "James one twelve" → "James 1:12" ──
   // Applies BEFORE dedup so the ref survives
@@ -6312,16 +6416,54 @@ const _BIBLE_BOOKS_FOR_VERBAL = [
 
 function _convertVerbalRefs(text) {
   let out = text;
+
+  // ── Psalm 3-digit chapter normalization ─────────────────────────────────
+  // Psalms is the only book with >100 chapters, so when a preacher says a
+  // 3-digit chapter like "Psalm 115" quickly, Deepgram/Whisper often splits
+  // it into "Psalm 1 fifteen" or "Psalm 1 15" (single leading digit + a
+  // separate 1-99 word/number). Without this, the general parser reads it
+  // as chapter 1, verse 15 — wrong book location entirely. This only
+  // applies to Psalm(s) since no other book goes past 150 chapters this way.
+  out = out.replace(
+    /\b(Psalms?)\s+([1])\s+(fifteen|sixteen|seventeen|eighteen|nineteen|thirteen|fourteen|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*[,.]?\s*(?::|verse|verses|vs\.?|v\.?))/gi,
+    (match, bk, digit, rest) => {
+      const restNum = _parseWordNum(rest.trim());
+      if (restNum == null) return match;
+      const combined = parseInt(digit, 10) * 100 + restNum;
+      if (combined >= 100 && combined <= 150) return `${bk} ${combined}`;
+      return match;
+    }
+  );
+
   for (const book of _BIBLE_BOOKS_FOR_VERBAL) {
     const escaped = book.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Full ref: "Book 3:5", "Book three verse five", "Book chapter 33, verse 14"
+    // NOTE: when a comma/period sits between chapter and the next number,
+    // REQUIRE an explicit "verse"/"chapter"/":" keyword rather than allowing
+    // a bare space to count as the separator. Without this, "2 Chronicles
+    // 26, 2 Chronicles twenty six five" (preacher repeating the reference)
+    // would swallow the leading "2" of the second mention as if it were a
+    // verse number for the first ("26:2") — a comma followed only by
+    // whitespace is NOT a reliable verse signal, but comma + "verse 5" is.
     const re = new RegExp(
-      `\\b(${escaped})\\s+(${_NUM_PAT})\\s+(${_NUM_PAT})\\b`,
+      `\\b(${escaped})\\s+(?:chapter\\s+)?(${_NUM_PAT})(?:\\s*[,.]\\s*(?::|verse|verses|vs\\.?|v\\.?)|\\s*(?::|verse|verses|vs\\.?|v\\.?|\\s))\\s*(${_NUM_PAT})\\b`,
       'gi'
     );
     out = out.replace(re, (match, bk, chStr, vsStr) => {
       const ch = _parseWordNum(chStr.trim());
       const vs = _parseWordNum(vsStr.trim());
       if (ch && vs && ch <= 150 && vs <= 176) return `${bk} ${ch}:${vs}`;
+      return match;
+    });
+    // Chapter-only: "Book chapter 33" → "Book 33" (so chapter-only detection fires)
+    // Only when the word "chapter" is explicit, to avoid false positives.
+    const reCh = new RegExp(
+      `\\b(${escaped})\\s+chapter\\s+(${_NUM_PAT})\\b(?!\\s*[,.]?\\s*(?::|verse|verses|vs\\.?|v\\.?|\\d))`,
+      'gi'
+    );
+    out = out.replace(reCh, (match, bk, chStr) => {
+      const ch = _parseWordNum(chStr.trim());
+      if (ch && ch <= 150) return `${bk} ${ch}`;
       return match;
     });
   }
@@ -8169,6 +8311,27 @@ ipcMain.handle('save-preset', async (_, preset) => {
       fs.writeFileSync(dest, buf);
       preset.logoOverlay.savedPath = dest;
       delete preset.logoOverlay.fileData;
+    } else if (preset.logoOverlay?.savedPath) {
+      // Logo was carried forward from a previously-loaded preset (renderer had
+      // no fresh File object this session). Copy the existing asset into this
+      // preset's own file so each preset owns an independent copy — otherwise
+      // deleting one preset would remove the logo image out from under another.
+      try {
+        const srcPath = path.resolve(preset.logoOverlay.savedPath);
+        const rawExt = path.extname(preset.logoOverlay.fileName || srcPath || '.png') || '.png';
+        const ext = rawExt.replace(/[^a-zA-Z0-9.]/g, '');
+        const safeName = `preset_logo_${safeId}${ext}`;
+        const dest = path.resolve(path.join(PRESETS_ASSETS, safeName));
+        if (dest === srcPath) {
+          // Already the correct file for this preset — nothing to do.
+          preset.logoOverlay.savedPath = dest;
+        } else if (dest.startsWith(PRESETS_ASSETS) && fs.existsSync(srcPath)) {
+          fs.copyFileSync(srcPath, dest);
+          preset.logoOverlay.savedPath = dest;
+        } else {
+          delete preset.logoOverlay.savedPath;
+        }
+      } catch(_) { delete preset.logoOverlay.savedPath; }
     } else if (preset.logoOverlay) {
       delete preset.logoOverlay.savedPath;
       const existing = presets.find(p => p.id === safeId);
@@ -8549,70 +8712,40 @@ ipcMain.handle('show-timer', (_, data) => {
     return { success: false, projected: false, error: 'Projection screen is not open. Click Projection to open it first.' };
   }
 
-  const startedAt = Date.now();
-  _activeTimer = {
-    data,
-    startedAt,
-    seconds:   data.seconds || 0,
-    mode:      data.mode    || 'countdown',
-    label:     data.label   || '',
-    scale:     data.scale   || 1,
-    position:  data.position || 'edge',
-  };
-
-  const livePayload = {
-    ...data,
-    seconds: _activeTimer.seconds,
-    startedAt,
-    mode: _activeTimer.mode,
-    label: _activeTimer.label || data.label || '',
-    scale: _activeTimer.scale,
-    position: _activeTimer.position,
-    serverNow: Date.now(),
-  };
-
-  const projected = !!(projectionWindow && !projectionWindow.isDestroyed());
-  if (projected) projectionWindow.webContents.send('show-timer', livePayload);
-
-  const syncPayload = {
-    ..._activeTimer,
-    running: true,
-    remaining: _activeTimer.seconds,
-    startedAt,
-    serverNow: Date.now(),
-  };
+  _activeTimer = TimerUtils.createState(data);
+  const livePayload = TimerUtils.payload(_activeTimer);
+  projectionWindow.webContents.send('show-timer', livePayload);
+  const syncPayload = TimerUtils.snapshot(_activeTimer);
   if (countdownWindow && !countdownWindow.isDestroyed()) {
     countdownWindow.webContents.send('timer-state-sync', syncPayload);
   }
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('timer-state-sync', syncPayload);
   }
-
-  return { success: true, projected };
+  return { success: true, projected: true, state: syncPayload };
 });
 
-ipcMain.handle('get-timer-state', () => {
-  if (!_activeTimer) return { running: false };
-  const elapsed = (Date.now() - _activeTimer.startedAt) / 1000;
-  const remaining = _activeTimer.mode === 'countdown'
-    ? Math.max(0, _activeTimer.seconds - elapsed)
-    : elapsed;
-  if (_activeTimer.mode === 'countdown' && remaining <= 0) {
-    _activeTimer = null;
-    return { running: false };
+ipcMain.handle('get-timer-state', () => TimerUtils.snapshot(_activeTimer));
+
+// Hide/show only the timer overlay. Do not stop, recreate or rebase the timer,
+// clear the current slide, touch the clock, or open/close a projection window.
+ipcMain.handle('set-timer-projection-visible', (_, data) => {
+  if (typeof data?.visible !== 'boolean') {
+    return { success: false, error: 'Timer visibility must be true or false.' };
   }
-  return {
-    running:   true,
-    data:      _activeTimer.data,
-    mode:      _activeTimer.mode,
-    label:     _activeTimer.label,
-    scale:     _activeTimer.scale,
-    position:  _activeTimer.position,
-    seconds:   _activeTimer.seconds,
-    remaining: remaining,
-    startedAt: _activeTimer.startedAt,
-    serverNow: Date.now(),
-  };
+  if (!_activeTimer) {
+    return { success: false, error: 'Start a timer before changing its projection visibility.', state: { running: false } };
+  }
+  // A delayed click from an older timer must not hide a newly started session.
+  if (data.expectedStartedAt !== undefined && data.expectedStartedAt !== _activeTimer.startedAt) {
+    return { success: false, error: 'The running timer changed. Please try again.', state: TimerUtils.snapshot(_activeTimer) };
+  }
+  _activeTimer = TimerUtils.setProjectionVisibility(_activeTimer, data.visible);
+  const state = TimerUtils.snapshot(_activeTimer);
+  for (const win of [projectionWindow, countdownWindow, mainWindow]) {
+    if (win && !win.isDestroyed()) win.webContents.send('timer-visibility', state);
+  }
+  return { success: true, projectionVisible: state.projectionVisible, state };
 });
 
 ipcMain.handle('timer-scale', (_, data) => {
@@ -8626,8 +8759,10 @@ ipcMain.handle('timer-scale', (_, data) => {
 // Flash speed control — sent by timer control window's Flash Faster button
 // Forwards to projection so the blink animates faster while button is held
 ipcMain.handle('timer-flash-speed', (_, data) => {
-  if (projectionWindow && !projectionWindow.isDestroyed()) {
-    projectionWindow.webContents.send('timer-flash-speed', data);
+  const speed = TimerUtils.flashSpeed(data?.speed);
+  if (_activeTimer) _activeTimer.data.flashSpeed = speed;
+  for (const win of [projectionWindow, countdownWindow, mainWindow]) {
+    if (win && !win.isDestroyed()) win.webContents.send('timer-flash-speed', { speed });
   }
   return { success: true };
 });
@@ -8838,27 +8973,8 @@ ipcMain.handle('open-external',(_, url)=>{
 ipcMain.handle('copy-to-clipboard', (_, text) => { try { clipboard.writeText(String(text || '')); return { success:true }; } catch (e) { return { success:false, error: e?.message || 'Copy failed' }; } });
 
 // Remote server info and toggle
-ipcMain.handle('get-remote-status',()=>({
-  enabled: (currentSettings.remoteEnabled !== false) || (httpServer !== null),
-  running: httpServer !== null,
-  ip: localIp(),
-  port: currentSettings.httpPort||8080,
-  url: `http://${localIp()}:${currentSettings.httpPort||8080}/remote`,
-  authRequired: isRemoteAuthRequired(currentSettings.remoteRequireAuth),
-  selectedAdapter: currentSettings.networkAdapter || null,
-  adapters: getAllNetworkAdapters(),
-  roleLinks: makeRoleRemoteLinks(),
-}));
-ipcMain.handle('get-remote-info',()=>({
-  ip:      localIp(),
-  port:    currentSettings.httpPort||8080,
-  enabled: (currentSettings.remoteEnabled !== false) || (httpServer !== null),
-  running: httpServer !== null,
-  authRequired: isRemoteAuthRequired(currentSettings.remoteRequireAuth),
-  selectedAdapter: currentSettings.networkAdapter || null,
-  adapters: getAllNetworkAdapters(),
-  roleLinks: makeRoleRemoteLinks(),
-}));
+ipcMain.handle('get-remote-status',()=>getRemoteFeatureStatus());
+ipcMain.handle('get-remote-info',()=>getRemoteFeatureStatus());
 ipcMain.handle('get-network-adapters', () => getAllNetworkAdapters());
 ipcMain.handle('set-network-adapter', async (_, adapterName) => {
   currentSettings.networkAdapter = adapterName || null;
@@ -8866,46 +8982,49 @@ ipcMain.handle('set-network-adapter', async (_, adapterName) => {
     fs.mkdirSync(path.dirname(SETTINGS_FILE),{recursive:true});
     fs.writeFileSync(SETTINGS_FILE,JSON.stringify(currentSettings,null,2));
   }catch(e){}
-  // Restart server so it reports the correct IP
   if(currentSettings.remoteEnabled !== false){
-    startHttpServer(currentSettings.httpPort||8080);
+    await startHttpServer(currentSettings.httpPort||8080);
   }
-  return { success:true, ip: localIp() };
+  return { success:true, ...getRemoteFeatureStatus() };
 });
 
-ipcMain.handle('start-remote', async ()=>{
-  const gate = requiresRegistration('Remote Control');
-  if (gate) return { error: gate.reason, blocked: true };
-  currentSettings.remoteEnabled = true;
-  try{ fs.mkdirSync(path.dirname(SETTINGS_FILE),{recursive:true}); fs.writeFileSync(SETTINGS_FILE,JSON.stringify(currentSettings,null,2)); }catch(e){}
-  startHttpServer(currentSettings.httpPort||8080);
-  return { success:true, enabled:true, ip:localIp(), port:currentSettings.httpPort||8080 };
-});
-ipcMain.handle('stop-remote', async ()=>{
-  currentSettings.remoteEnabled = false;
-  try{ fs.mkdirSync(path.dirname(SETTINGS_FILE),{recursive:true}); fs.writeFileSync(SETTINGS_FILE,JSON.stringify(currentSettings,null,2)); }catch(e){}
-  stopHttpServer();
-  mainWindow?.webContents.send('http-server-started',{ip:null,disabled:true});
-  return { success:true, enabled:false, ip:null, port:currentSettings.httpPort||8080 };
-});
-ipcMain.handle('toggle-remote', async (_, enable)=>{
+// NETWORK_REMOTE_TOGGLE_BEGIN
+let _remoteToggleInFlight = null;
+async function setRemoteFeatureEnabled(enable) {
+  if (typeof enable !== 'boolean') return { success:false, error:'Expected true or false.' };
   if (enable) {
-    const gate = requiresRegistration('Remote Control');
-    if (gate) return { error: gate.reason, blocked: true };
+    const gate = networkRegistrationGate('Remote Control');
+    if (gate) return gate;
+    if (_remoteToggleInFlight) return _remoteToggleInFlight;
+    currentSettings.remoteEnabled = true;
+    const task = (async () => {
+      const started = await startHttpServer(currentSettings.httpPort||8080);
+      const access = networkRegistrationGate('Remote Control');
+      if (access || started?.success !== true) {
+        currentSettings.remoteEnabled = false;
+        if (access) stopHttpServer();
+      }
+      try{ fs.mkdirSync(path.dirname(SETTINGS_FILE),{recursive:true}); fs.writeFileSync(SETTINGS_FILE,JSON.stringify(currentSettings,null,2)); }catch(e){}
+      if (access) return access;
+      const state = getRemoteFeatureStatus();
+      return { ...started, ...state, success:started?.success === true && state.running === true,
+        error:started?.success === true && !state.running ? 'Remote start was cancelled.' : started?.error };
+    })();
+    _remoteToggleInFlight = task;
+    try { return await task; } finally { if (_remoteToggleInFlight === task) _remoteToggleInFlight=null; }
   }
-  currentSettings.remoteEnabled = enable;
-  try{
-    fs.mkdirSync(path.dirname(SETTINGS_FILE),{recursive:true});
-    fs.writeFileSync(SETTINGS_FILE,JSON.stringify(currentSettings,null,2));
-  }catch(e){}
-  if(enable){
-    startHttpServer(currentSettings.httpPort||8080);
-  } else {
-    stopHttpServer();
-    mainWindow?.webContents.send('http-server-started',{ip:null,disabled:true});
-  }
-  return{ success:true, enabled:enable, ip:enable?localIp():null, port:currentSettings.httpPort||8080 };
-});
+  // Stop is always allowed, including when registration could not be verified.
+  currentSettings.remoteEnabled = false;
+  stopHttpServer();
+  try{ fs.mkdirSync(path.dirname(SETTINGS_FILE),{recursive:true}); fs.writeFileSync(SETTINGS_FILE,JSON.stringify(currentSettings,null,2)); }catch(e){}
+  const result = { success:true, ...getRemoteFeatureStatus() };
+  mainWindow?.webContents.send('http-server-started',result);
+  return result;
+}
+// NETWORK_REMOTE_TOGGLE_END
+ipcMain.handle('start-remote',()=>setRemoteFeatureEnabled(true));
+ipcMain.handle('stop-remote',()=>setRemoteFeatureEnabled(false));
+ipcMain.handle('toggle-remote',(_,enable)=>setRemoteFeatureEnabled(enable));
 
 ipcMain.handle('open-adaptive-management',()=>{createAdaptiveManagementWindow();return{success:true};});
 
@@ -8913,13 +9032,13 @@ ipcMain.handle('open-adaptive-management',()=>{createAdaptiveManagementWindow();
 
 ipcMain.handle('get-remote-runtime-status', () => {
   const lastSeenAt = Number(remoteRuntimeStatus.lastSeenAt || 0);
-  const connected = lastSeenAt > 0 && (Date.now() - lastSeenAt) < 90000;
+  const connected = !networkRegistrationGate('Remote Control') && !!httpServer?.listening && lastSeenAt > 0 && (Date.now() - lastSeenAt) < 90000;
   return {
     connected,
     lastSeenAt: lastSeenAt || null,
     lastRole: remoteRuntimeStatus.lastRole || null,
     lastIp: remoteRuntimeStatus.lastIp || null,
-    serverEnabled: currentSettings.remoteEnabled !== false
+    serverEnabled: !networkRegistrationGate('Remote Control') && currentSettings.remoteEnabled !== false
   };
 });
 ipcMain.handle('load-detection-review-data', () => ({
@@ -8950,24 +9069,91 @@ ipcMain.handle('save-detection-feedback', (_, payload = {}) => {
 ipcMain.handle('get-registration-status', () => getRegistrationStatus());
 ipcMain.handle('get-license-status', () => getRegistrationStatus()); // legacy compat
 ipcMain.handle('get-hardware-id', () => getHardwareId());
-ipcMain.handle('send-registration-email', async (_, fullName, email, churchName) => {
+// REGISTRATION_ACTIONS_FIX_BEGIN
+function registrationEmailFailure(error) {
+  return require('./registration-service').registrationFailure(error);
+}
+
+function trustedRegistrationSender(event) {
+  try {
+    const win = [registrationWindow, registrationStatusWindow, mainWindow, settingsWindow]
+      .find(item => item && !item.isDestroyed() && item.webContents === event?.sender);
+    if (!win || !event.senderFrame || event.senderFrame !== win.webContents.mainFrame) return false;
+    const url = new URL(event.senderFrame.url);
+    const pages = ['registration.html', 'registration-status.html', 'index.html', 'settings.html'];
+    if (rendererPort) return url.origin === `http://127.0.0.1:${rendererPort}` && pages.some(name => url.pathname === '/' + name);
+    if (url.protocol !== 'file:') return false;
+    const file = require('node:url').fileURLToPath(url);
+    return pages.some(name => path.resolve(file) === path.join(__dirname, 'renderer', name));
+  } catch (_) { return false; }
+}
+
+ipcMain.handle('skip-registration', (event) => {
+  if (!registrationWindow || registrationWindow.isDestroyed() ||
+      event.sender !== registrationWindow.webContents) {
+    return { success: false, error: 'Please use the registration window to continue.' };
+  }
+  if (_registrationAppQuitting || !mainWindow || mainWindow.isDestroyed()) {
+    return { success: false, error: 'The main window is unavailable. Please restart AnchorCast.' };
+  }
+  _registrationDeferredForSession = true;
+  if (!revealMainWindow()) return { success: false, error: 'Could not show AnchorCast.' };
+  registrationWindow.close();
+  return { success: true, registered: isRegistered() };
+});
+
+ipcMain.handle('open-registration-window', (event) => {
+  const allowed = [mainWindow, registrationStatusWindow, settingsWindow].some(win =>
+    win && !win.isDestroyed() && event.sender === win.webContents);
+  if (!allowed || _registrationAppQuitting) return { success: false, error: 'Registration is not available from this window.' };
+  showRegistrationWindow();
+  return { success: true };
+});
+// REGISTRATION_ACTIONS_FIX_END
+
+ipcMain.handle('send-registration-email', async (event, fullName, email, churchName) => {
+  if (!trustedRegistrationSender(event)) return { success: false, code: 'REGISTRATION_UNTRUSTED_SENDER', error: 'Open registration from AnchorCast Help or Settings.' };
+  if (_registrationEmailInFlight) return {
+    success: false, code: 'REGISTRATION_BUSY',
+    error: 'A registration email is already being sent. Please wait or continue without registering.'
+  };
+  _registrationEmailInFlight = true;
   try {
     if (!fullName || !String(fullName).trim()) return { success:false, error:'Full name is required.' };
-    if (!email || !String(email).includes('@')) return { success:false, error:'Valid email required.' };
+    if (!email || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(email).trim())) return { success:false, error:'Valid email required.' };
     const result = await sendRegistrationEmail(String(fullName).trim(), String(email).trim(), String(churchName||'').trim());
     if (result.success) {
-      // Persist pending email state so app shows success screen on relaunch
-      saveEmailSentState(String(fullName).trim(), String(email).trim(), String(churchName||'').trim());
+      // The service accepted the email. A local pending-state failure must not
+      // claim activation or cause an unnecessary duplicate send.
+      try {
+        saveEmailSentState(String(fullName).trim(), String(email).trim(), String(churchName||'').trim());
+      } catch (_) {
+        return { success: true, warning: 'Your email was sent, but AnchorCast could not remember the pending request. Keep the email and use its link on this computer.' };
+      }
     }
     return result;
   } catch(e) {
-    console.error('[Registration] Email error:', e.message);
-    return { success:false, error: e.message || 'Failed to send email. Check your internet connection.' };
+    console.error('[Registration] Email request failed:', e.code || 'REGISTRATION_UNAVAILABLE');
+    return registrationEmailFailure(e);
+  } finally {
+    _registrationEmailInFlight = false;
   }
 });
 ipcMain.handle('get-email-sent-state', () => getEmailSentState());
-ipcMain.handle('activate-registration', (_, fullName, email, token, churchName) => {
-  return activateRegistration(fullName, email, token, churchName);
+ipcMain.handle('activate-registration', (event, fullName, email, token, churchName) => {
+  if (!trustedRegistrationSender(event)) return { success: false, code: 'REGISTRATION_UNTRUSTED_SENDER', error: 'Open registration from AnchorCast Help or Settings.' };
+  const result = activateRegistration(fullName, email, token, churchName);
+  if (result?.success) {
+    _registrationDeferredForSession = false;
+    revealMainWindow();
+    mainWindow?.webContents.send('registration-complete', result);
+    if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send('registration-complete', result);
+    if (registrationStatusWindow && !registrationStatusWindow.isDestroyed()) registrationStatusWindow.webContents.send('registration-complete', result);
+    // Allow the invoking form to receive its result before closing it.
+    const form = registrationWindow;
+    if (form) setTimeout(() => { if (registrationWindow === form && !form.isDestroyed()) form.close(); }, 100);
+  }
+  return result;
 });
 
 ipcMain.handle('open-bible-manager', () => {
@@ -9067,5 +9253,16 @@ ipcMain.handle('save-detection-phrase', (_, payload = {}) => {
     return { success:true, count: phrases.length };
   }catch(e){ return { success:false, error:e.message }; }
 });
-
+// AnchorCast v1.8.1 — presentation persistence and import fix
+require('./presentation-library').install({
+  app,
+  ipcMain,
+  dataDir: DATA_DIR,
+  presentationDir: PRES_ASSETS,
+  userDataDir: UD,
+  getRendererPort: () => rendererPort,
+  getMainWindow: () => mainWindow,
+  getEditorWindow: () => presEditorWindow,
+  getPythonCandidates: () => _songLibraryPythonCandidates(),
+});
 } // end timer mode else block

@@ -1,0 +1,92 @@
+{
+  "appId": "com.anchorcast.app",
+  "productName": "AnchorCast",
+  "copyright": "Copyright 2026 AnchorCast",
+  "afterPack": "scripts/after-pack.js",
+  "beforePack": "scripts/check-pdf-renderer-build.cjs",
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "anchorcastapp-team",
+      "repo": "anchorcastapp",
+      "releaseType": "release",
+      "channel": "latest-mac"
+    }
+  ],
+  "files": [
+    "src/**/*",
+    "assets/**/*",
+    "data/**/*",
+    "ndi-addon/index.js",
+    "ndi-addon/package.json",
+    "ndi-addon/build/Release/ndi_sender.node",
+    "src/timer-main.js",
+    "src/renderer/countdown-window.html",
+    "electron-builder-timer.json",
+    "node_modules/ffmpeg-static/**/*",
+    "!src/audio-assets/**",
+    "!audio-assets/**",
+    "!registration-service{,/**}",
+    "!admin-dashboard{,/**}",
+    "!**/registration-service.env",
+    "!**/admin-dashboard.env",
+    "!**/registration-private-key.pem",
+    "!**/.env",
+    "!**/.env.*",
+    "!**/*.p12",
+    "!**/*.pfx",
+    "!**/*.key",
+    "!**/*_old.*",
+    "!**/*.old.*",
+    "!**/*.bak"
+  ],
+  "mac": {
+    "target": [
+      "dmg"
+    ],
+    "icon": "assets/icon.icns",
+    "category": "public.app-category.utilities",
+    "artifactName": "AnchorCastUpdate_v${version}_${arch}.${ext}",
+    "extraResources": [
+      {
+        "from": "ndi-addon/build/Release/libndi.dylib",
+        "to": "libndi.dylib"
+      },
+      {
+        "from": "whisper_server.py",
+        "to": "whisper_server.py"
+      },
+      {
+        "from": "setup_whisper.sh",
+        "to": "setup_whisper.sh"
+      },
+      {
+        "from": "ndi-addon/build/Release/ndi_sender.node",
+        "to": "ndi_sender.node"
+      }
+    ],
+    "extendInfo": {
+      "NSMicrophoneUsageDescription": "AnchorCast uses the microphone for optional sermon audio recording and live transcription."
+    }
+  },
+  "asarUnpack": [
+    "assets/Data/**",
+    "assets/Media/**",
+    "assets/Presentations/**",
+    "node_modules/ffmpeg-static/**"
+  ],
+  "fileAssociations": [
+    {
+      "ext": "acsch",
+      "name": "AnchorCast Schedule",
+      "description": "AnchorCast schedule file",
+      "role": "Editor"
+    },
+    {
+      "ext": "anchorcast-license",
+      "name": "AnchorCast License File",
+      "description": "AnchorCast Registration File",
+      "role": "Viewer"
+    }
+  ]
+}

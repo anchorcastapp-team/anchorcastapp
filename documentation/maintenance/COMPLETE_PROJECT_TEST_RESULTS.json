@@ -1,0 +1,123 @@
+{
+  "project": "AnchorCast",
+  "version": "1.9.0",
+  "assembly": "anchorcastapp-clean-source-v1.9.0-r2",
+  "releaseStatus": "unreleased",
+  "verificationDate": "2026-11-30",
+  "verificationTimezone": "America/Los_Angeles",
+  "environment": {
+    "os": "Linux",
+    "architecture": "x86_64",
+    "node": "v24.22.3",
+    "ffmpeg": "7.1.5-0+deb13u1",
+    "ffprobe": "7.1.5-0+deb13u1"
+  },
+  "reportedWindowsBaseline": {
+    "sourceLog": "Pasted text(6).txt",
+    "sha256": "f593435a3a2b5fd959a0ee22745d3f0e9431d4d0b4144976f021664783d6b561",
+    "tests": 875,
+    "passed": 853,
+    "failed": 3,
+    "skipped": 19,
+    "failedSuite": "scripts/test-recording-trim.cjs",
+    "scope": "User-provided Windows results before this correction; exact FFmpeg version and measured durations were not supplied."
+  },
+  "fullNodeRegression": {
+    "command": "npm test",
+    "testFiles": 30,
+    "tests": 890,
+    "passed": 890,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "durationMs": 14924.072149,
+    "status": "passed",
+    "scope": "All retained Node suites, including real synthetic FFmpeg audio encoding/decoding, controlled native/DOM interfaces, build-target selection and cleanup behavior."
+  },
+  "audioRegression": {
+    "command": "npm run test:audio",
+    "tests": 211,
+    "passed": 211,
+    "failed": 0,
+    "skipped": 0,
+    "status": "passed",
+    "includedInFullSuite": true
+  },
+  "existingTrimRegression": {
+    "command": "node --test scripts/test-recording-trim.cjs",
+    "tests": 57,
+    "passed": 57,
+    "failed": 0,
+    "skipped": 0,
+    "status": "passed",
+    "includedInFullSuite": true
+  },
+  "durationRegression": {
+    "command": "node --test scripts/test-recording-duration.cjs",
+    "tests": 15,
+    "passed": 15,
+    "failed": 0,
+    "skipped": 0,
+    "includedInFullSuite": true,
+    "originalSourceRegressionProof": {
+      "selectedTests": 5,
+      "failed": 5,
+      "source": "Original recording-branding.js loaded from the clean r1 ZIP using a temporary preload, without modifying the working source.",
+      "cases": [
+        "Short progress timestamp",
+        "Zero progress timestamp",
+        "Oversized progress timestamp",
+        "Nonnumeric progress timestamp",
+        "Full selection wrongly rejected as beyond original duration"
+      ]
+    },
+    "scope": "Sample-derived duration independent of progress, binary stream separation, split sample chunks, cache reuse/invalidation, source changes, cancellation and decoder/consumer failures."
+  },
+  "sourceChecks": {
+    "status": "passed",
+    "commands": [
+      "node scripts/verify-maintenance-fix.cjs --source-only",
+      "node scripts/verify-presentations.cjs",
+      "node scripts/verify-pdf-renderer.cjs --platform=all"
+    ],
+    "scope": "Matching source manifests, syntax, application/lockfile versions, public registration template policy, staged PDF resources and installer asset guards. No native installer executed."
+  },
+  "independentReview": {
+    "status": "completed",
+    "blockingFindings": 0,
+    "scope": "Compared production duration/encoder changes and test discovery directly against the original archive."
+  },
+  "dependencyInstall": {
+    "command": "npm ci --ignore-scripts --no-audit --no-fund --offline",
+    "status": "passed",
+    "installedPackages": 357,
+    "lockfileChanged": false,
+    "lockfileSha256": "ed665b5cd6ddba1bba87dc54c2846caca5af1f7ab3408ada9009b9b96f52f394",
+    "note": "Used cached locked packages. Electron/FFmpeg post-install downloads were not run; real audio tests used the system encoder."
+  },
+  "baselineArchive": {
+    "name": "AnchorCast_v1.9.0_Clean_GitHub_Project.zip",
+    "sha256": "c244119f1e1643dea7eaa6a55bb114813dbc8cfda8e9ec95d28528de462ae22d",
+    "files": 459,
+    "scope": "Preserved baseline for source comparison. The r1 cleanup inventory and results remain explicitly historical in documentation/maintenance/CLEANUP_REPORT.md."
+  },
+  "registrationTemplate": {
+    "status": "intentionally unconfigured in complete source",
+    "patchIncludesConfiguration": false,
+    "note": "The small duration patch does not overwrite src/registration-service.json. The complete source still requires the existing working public endpoint and verification keys before installer builds."
+  },
+  "platformLimitations": [
+    "No native Windows/macOS installer compilation or execution in this run.",
+    "The separate recorder metadata test needs ffprobe and may skip without it; duration inspection itself does not require ffprobe.",
+    "Platform-dependent symlink or native-converter checks can skip on other hosts."
+  ],
+  "notRun": [
+    "Native Windows/macOS installer installation, signing or notarization",
+    "Real Electron PDF conversion or PowerPoint/LibreOffice conversion",
+    "Physical microphone capture, Whisper model downloads or live transcription",
+    "Browser layout tests or NDI hardware output",
+    "Live registration/email delivery, paid API calls, deployment or GitHub writes",
+    "Separate Python-only HTTP/browser suites; their code was not changed by this correction"
+  ],
+  "guide": "documentation/maintenance/RECORDING_DURATION_FIX.md"
+}

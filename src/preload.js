@@ -1,5 +1,40 @@
 const{contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('electronAPI',{
+  // BEGIN ANCHORCAST RECORDING BRANDING PRELOAD v8
+  recordingBranding: {
+    get: () => ipcRenderer.invoke('audio-branding:get'),
+    save: data => ipcRenderer.invoke('audio-branding:save', data),
+    generate: data => ipcRenderer.invoke('audio-branding:generate', data),
+    importVoice: data => ipcRenderer.invoke('audio-branding:import-voice', data),
+    importMusic: data => ipcRenderer.invoke('audio-branding:import-music', data),
+    prepare: data => ipcRenderer.invoke('audio-branding:prepare', data),
+    preview: data => ipcRenderer.invoke('audio-branding:preview', data),
+    previewMusic: () => ipcRenderer.invoke('audio-branding:preview-music'),
+    compose: data => ipcRenderer.invoke('audio-branding:compose', data),
+    releaseRecordingPreview: data => ipcRenderer.invoke('audio-branding:release-recording-preview', data),
+    recordingInfo: data => ipcRenderer.invoke('audio-branding:recording-info', data),
+    cancel: data => ipcRenderer.invoke('audio-branding:cancel', data),
+    openSettings: () => ipcRenderer.invoke('audio-branding:open-settings'),
+    openExports: () => ipcRenderer.invoke('audio-branding:open-exports'),
+    saveExportAs: data => ipcRenderer.invoke('audio-branding:save-export-as', data),
+    onProgress: fn => { const listener = (_e, data) => fn(data); ipcRenderer.on('audio-branding:progress', listener); return () => ipcRenderer.removeListener('audio-branding:progress', listener); },
+    onChanged: fn => { const listener = () => fn(); ipcRenderer.on('audio-branding:changed', listener); return () => ipcRenderer.removeListener('audio-branding:changed', listener); },
+    onOpenRecording: fn => { const listener = () => fn(); ipcRenderer.on('audio-branding:open-recording', listener); return () => ipcRenderer.removeListener('audio-branding:open-recording', listener); },
+  },
+  // END ANCHORCAST RECORDING BRANDING PRELOAD v8
+  // BEGIN ANCHORCAST SERMON AUDIO PRELOAD v1
+  sermonAudio: {
+    info: () => ipcRenderer.invoke('sermon-audio:info'),
+    permission: () => ipcRenderer.invoke('sermon-audio:permission'),
+    begin: data => ipcRenderer.invoke('sermon-audio:begin', data),
+    append: data => ipcRenderer.invoke('sermon-audio:append', data),
+    finish: data => ipcRenderer.invoke('sermon-audio:finish', data),
+    saveCopy: data => ipcRenderer.invoke('sermon-audio:save-copy', data),
+    openFolder: () => ipcRenderer.invoke('sermon-audio:open-folder'),
+    onStopRequest: fn => { const listener = () => fn(); ipcRenderer.on('sermon-audio-stop-request', listener); return () => ipcRenderer.removeListener('sermon-audio-stop-request', listener); },
+    onFault: fn => { const listener = (_event, message) => fn(String(message || 'Audio recording failed.')); ipcRenderer.on('sermon-audio-fault', listener); return () => ipcRenderer.removeListener('sermon-audio-fault', listener); },
+  },
+  // END ANCHORCAST SERMON AUDIO PRELOAD v1
   // Projection
   openProjection: (id)   =>ipcRenderer.invoke('open-projection',id),
   closeProjection:()     =>ipcRenderer.invoke('close-projection'),
@@ -70,6 +105,9 @@ contextBridge.exposeInMainWorld('electronAPI',{
   saveTranscript: (d)    =>ipcRenderer.invoke('save-transcript',d),
   getTranscripts: ()     =>ipcRenderer.invoke('get-transcripts'),
   deleteTranscript:(id)  =>ipcRenderer.invoke('delete-transcript',id),
+  autosaveTranscript: (d)       => ipcRenderer.invoke('autosave-transcript', d),
+  checkTranscriptAutosave: ()   => ipcRenderer.invoke('check-transcript-autosave'),
+  clearTranscriptAutosave: ()   => ipcRenderer.invoke('clear-transcript-autosave'),
   openHistory:    ()     =>ipcRenderer.invoke('open-history'),
   loadDetectionReviewData: () => ipcRenderer.invoke('load-detection-review-data'),
   saveDetectionFeedback: (d) => ipcRenderer.invoke('save-detection-feedback', d),
@@ -103,6 +141,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
   openThemeDesigner:(d)  =>ipcRenderer.invoke('open-theme-designer', d),
   getThemeDesignerParams:()=>ipcRenderer.invoke('get-theme-designer-params'),
   pickBgMedia:       (d) =>ipcRenderer.invoke('pick-bg-media', d),
+  importThemeBgFile: (filePath) =>ipcRenderer.invoke('import-theme-bg-file', { filePath }),
   // Export
   exportFile:     (opts) =>ipcRenderer.invoke('export-file',opts),
   exportTranscript:(opts)=>ipcRenderer.invoke('export-transcript',opts),
@@ -110,6 +149,9 @@ contextBridge.exposeInMainWorld('electronAPI',{
   // Bible data
   loadBibleData:        ()              => ipcRenderer.invoke('load-bible-data'),
   getInstalledVersions: ()              => ipcRenderer.invoke('get-installed-versions'),
+  fetchBibleCatalog:    ()              => ipcRenderer.invoke('bible-fetch-catalog'),
+  flattenBibleJson:     (data)          => ipcRenderer.invoke('bible-flatten-json', data),
+  downloadBibleTranslation: (slug, fullName) => ipcRenderer.invoke('bible-download-translation', { slug, fullName }),
   saveBibleVersion:     (trans, data)   => ipcRenderer.invoke('save-bible-version', trans, data),
   deleteBibleVersion:   (trans)         => ipcRenderer.invoke('delete-bible-version', trans),
   importTranslation:    ({abbrev, data})=> ipcRenderer.invoke('save-bible-version', abbrev, data),
@@ -129,7 +171,8 @@ contextBridge.exposeInMainWorld('electronAPI',{
   reinforceWhisper: (data) => ipcRenderer.invoke('whisper-reinforce', data),
   setWhisperSource: (src)  => ipcRenderer.invoke('set-whisper-source', src),
   whisperDiagnostics: ()   => ipcRenderer.invoke('whisper-diagnostics'),
-  runWhisperSetup: ()      => ipcRenderer.invoke('run-whisper-setup'),
+  runWhisperSetup: (model) => ipcRenderer.invoke('run-whisper-setup', model),
+  cancelWhisperSetup: ()   => ipcRenderer.invoke('cancel-whisper-setup'),
   getWhisperModels: ()     => ipcRenderer.invoke('get-whisper-models'),
   downloadWhisperModel: (id) => ipcRenderer.invoke('download-whisper-model', id),
   ndiStart:  ()  => ipcRenderer.invoke('ndi-start'),
@@ -143,7 +186,10 @@ contextBridge.exposeInMainWorld('electronAPI',{
   getLicenseStatus: () => ipcRenderer.invoke('get-license-status'), // legacy compat
   sendRegistrationEmail: (fullName, email, church) => ipcRenderer.invoke('send-registration-email', fullName, email, church),
   getEmailSentState:     () => ipcRenderer.invoke('get-email-sent-state'),
+  skipRegistration:     () => ipcRenderer.invoke('skip-registration'),
+  openRegistrationWindow: () => ipcRenderer.invoke('open-registration-window'),
   getTimerState:     ()     => ipcRenderer.invoke('get-timer-state'),
+  setTimerProjectionVisible: (data) => ipcRenderer.invoke('set-timer-projection-visible', data),
   timerFlashSpeed: (data)  => ipcRenderer.invoke('timer-flash-speed', data),
   isTimerStandalone: ()    => ipcRenderer.invoke('is-timer-standalone'),
   showClock: (data)        => ipcRenderer.invoke('show-clock', data),
@@ -205,6 +251,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
       'open-settings-modal','settings-saved','bible-versions-updated','ndi-status','open-ndi-panel','open-sermon-notes',
       'songs-saved',
       'transcript-result','transcript-no-key','whisper-status','whisper-setup-needed','whisper-setup-result','whisper-model-progress','whisper-model-downloaded',
+      'bible-download-progress','bible-download-complete',
       'menu-schedule-new','menu-schedule-save','menu-schedule-save-as',
       'menu-schedule-open','menu-schedule-export','menu-schedule-import',
       'menu-schedule-load-file',
@@ -220,7 +267,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
       'logo-overlay-drag-update',
       'theme-designer-open',
       'themes-updated',
-      'song-manager-new-song','song-manager-open-song','license-file-opened','registration-complete','display-warning','timer-state-sync','timer-stopped','timer-flash-speed','set-projection-bg','show-clock','hide-clock','confirm-quit-with-transcript','update-available','update-available-mac','update-downloaded','update-download-progress','update-checking',
+      'song-manager-new-song','song-manager-open-song','license-file-opened','registration-complete','display-warning','timer-state-sync','timer-stopped','timer-visibility','timer-scale-sync','timer-flash-speed','set-projection-bg','show-clock','hide-clock','confirm-quit-with-transcript','update-available','update-available-mac','update-downloaded','update-download-progress','update-checking',
     ];
     if(!allowed.includes(channel)) return()=>{};
     const sub=(_,...args)=>cb(...args);

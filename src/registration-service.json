@@ -1,0 +1,6 @@
+{
+  "endpoint": "https://registration.anchorcastapp.com/api/register",
+  "publicKeys": {
+    "34a63f7f953ab68e5e846fa6": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAH1Ody+F04EjzURQBQWg8xtkhkEyuzKzDhJk3eFBZXRU=\n-----END PUBLIC KEY-----\n"
+  }
+}
