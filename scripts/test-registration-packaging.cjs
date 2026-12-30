@@ -30,6 +30,8 @@ const desktopFiles = [
   'src/main.js', 'src/preload.js', 'src/registration-service.js',
   'src/registration-service.json', 'src/renderer/registration.html',
   'src/whisper-setup.js', 'src/renderer/js/ai-detection.js',
+  'src/renderer/bible-manager.html', 'src/renderer/settings.html',
+  'src/renderer/js/bible-import.js', 'data/kjv.json',
   'src/pdf-renderer/render.mjs', 'assets/pdfjs/build/pdf.mjs',
   'assets/certificates/public-root.pem',
 ];

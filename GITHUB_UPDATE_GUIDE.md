@@ -1,238 +1,144 @@
-# AnchorCast 1.9.0 — clean GitHub project
+# Commit and build AnchorCast v1.9.1
 
-This folder contains the complete public **anchorcastapp** project: the Electron application, renderer, Python helper, staged offline PDF renderer, Windows/macOS build configurations, NDI addon source, website under `docs/`, tests and GitHub source-check workflow.
+The ZIP contains an `anchorcastapp` source folder. Its root contains `package.json`, `src`, `scripts`, `assets`, `data` and `.github`. The GitHub repository is [anchorcastapp-team/anchorcastapp](https://github.com/anchorcastapp-team/anchorcastapp). The source snapshot uses commit `34029c3d469dd9561d3a92d3ad33e9a140285a23` and the matching clean v1.9.0 project. See [source provenance](SOURCE_PROVENANCE.json) for the restored files.
 
-It is assembled from your supplied `Anchorcast_lastest(1).zip`, the matching registration/Whisper/detection maintenance patch, and the current public repository's missing source files. It targets the upcoming **v1.9.0** release. The work previously labelled v1.8.2 was never released; it is included in v1.9.0. The source provenance and current validation results are recorded in `SOURCE_PROVENANCE.json` and `COMPLETE_PROJECT_TEST_RESULTS.json`. Obsolete patch installers, patch manifests, instructions and historical test reports have been retired. Current behavior tests and active source-integrity manifests remain in the project.
+## 1. Prepare a working copy
 
-## Keep the deployed services separate
+Use a clean checkout or a new branch. Keep your existing working builds and native files. Use a separate folder for each OS and architecture to avoid mixing Windows binaries, Intel libraries and Apple Silicon libraries.
 
-| Project | Source location | What to do |
-| --- | --- | --- |
-| Desktop app and public website | This `anchorcastapp` folder; website root is `docs` | Copy these source files into your existing AnchorCast checkout and commit them. |
-| Registration service | Your existing separate registration-service repository | Keep its working deployment and environment settings. Its source is not replaced by this archive. |
-| Admin dashboard | Your existing separate admin-dashboard repository | Keep its working deployment, owner credentials and environment settings. Its source is not replaced by this archive. |
-
-The public website includes the current privacy notice. The two SourceForge badges are in `README.md`; no badge script has been added to the website.
-
-## What stays on your machine
-
-The following are intentionally excluded from Git and this source archive:
-
-- `node_modules/`, generated installers and build output.
-- Bundled `python/`, downloaded speech `models/`, and compiled files under `ndi-addon/build/`.
-- SMTP passwords, server environment files, private registration keys, admin credentials, Apple signing certificates and signing passwords.
-- Existing user registration, presentations, settings, Bible libraries, recordings and model caches.
-
-The **public** file `src/registration-service.json` belongs in the desktop source. It contains only the HTTPS endpoint and public verification keys. The archive supplies an empty template because the production public key was not included in the source upload. Import the working file before committing or building; do not generate another signing key for this update.
-
-## Release numbering
-
-`package.json`, both application-version fields in `package-lock.json`, the app screens and diagnostics, and the current verification manifests use **1.9.0**. The changelog marks v1.9.0 **Unreleased** until you publish it. The released v1.8.0 and v1.8.1 entries remain historical records.
-
-Use `RELEASE_NOTE_v1.9.0.md` for the next release description and `V1.9.0_RELEASE_UPDATE_README.md` for the version-update scope. Released notes are preserved under [documentation/releases/](documentation/releases/README.md). Earlier patch reports describe their original development packages and have been removed from this clean source; the current test report records this package's actual checks.
-
-A file copy into an existing checkout leaves obsolete files behind. Use the reviewed cleanup helper in step 4 to remove its explicitly listed legacy files after preserving any unique local notes. A fresh extraction already has the cleaned structure.
-
-## 1. Extract into a new folder
-
-Keep your working project available while you prepare the update. The ZIP contains a top-level `anchorcastapp` folder. Its contents go at the repository root, beside `package.json`; do not put another `anchorcastapp` folder inside the existing repository.
-
-Before copying, run `git status --short` in your existing checkout. Preserve any uncommitted work that is not represented by this package. The merge commands below do not delete your Git history or unrelated files.
-
-## 2. Import the working public registration configuration
-
-Run the helper in the newly extracted source folder. Point `--from` at the project where registration already works.
-
-### macOS
-
-```bash
-cd "/absolute/path/to/extracted/anchorcastapp"
-node scripts/import-registration-config.cjs \
-  --from="/absolute/path/to/your/working/anchorcastapp" \
-  --expected-key-id=34a63f7f953ab68e5e846fa6
+```sh
+git clone https://github.com/anchorcastapp-team/anchorcastapp.git anchorcastapp-191
+cd anchorcastapp-191
+git switch -c fix/bible-import-1.9.1
 ```
 
-### Windows PowerShell
+If using an existing clone, check `git status` and preserve any local edits first. Extract the ZIP **outside** the clone. Copy the **contents** of the extracted `anchorcastapp` folder into the checkout. Merge folders without mirroring or deleting unrelated files. Include hidden files such as `.github`, `.gitignore` and `.gitattributes`. The checkout should have a single project root.
+
+The following examples assume the extracted source and the checkout are sibling folders. Run only the command for your platform from inside the checkout.
+
+**Windows PowerShell**
 
 ```powershell
-Set-Location "C:\absolute\path\to\extracted\anchorcastapp"
-node scripts/import-registration-config.cjs --from="C:\Coding\Java\AnchorCast" --expected-key-id=34a63f7f953ab68e5e846fa6
-if ($LASTEXITCODE -ne 0) { throw "Public registration configuration was not imported." }
+robocopy ..\anchorcastapp . /E /XD .git node_modules dist python models /XF vc_redist.x64.exe
+if ($LASTEXITCODE -ge 8) { throw "Source copy failed" }
 ```
 
-The optional expected ID is the public key ID you reported from your working production endpoint. If you intentionally rotated the signing key later, use the new verified ID. The helper checks the fingerprint of every key, retains all verification keys, and refuses a different already configured destination. It reads no private key or environment file and sends no request or email.
+**macOS**
 
-Successful output lists the endpoint and public key IDs. It must include `https://registration.anchorcastapp.com/api/register` and the expected ID for your existing setup.
-
-## 3. Merge into your Git checkout
-
-Use a branch so you can inspect the complete update before merging it into `main`.
-
-### macOS
-
-Set both variables to real folders. `ANCHORCAST_NEW_SOURCE` is the extracted folder after the public configuration import above.
-
-```bash
-ANCHORCAST_NEW_SOURCE="/absolute/path/to/extracted/anchorcastapp"
-ANCHORCAST_REPOSITORY="/absolute/path/to/your/Git/anchorcastapp"
-
-cd "$ANCHORCAST_REPOSITORY"
-git switch -c update/anchorcast-1.9.0-complete
-
-rsync -av \
-  --exclude='.git/' \
-  --exclude='src/registration-service.json' \
-  "$ANCHORCAST_NEW_SOURCE/" "$ANCHORCAST_REPOSITORY/"
-
-if [ ! -f src/registration-service.json ]; then
-  cp "$ANCHORCAST_NEW_SOURCE/src/registration-service.json" src/registration-service.json
-fi
-node scripts/import-registration-config.cjs --from="$ANCHORCAST_NEW_SOURCE"
+```sh
+rsync -a --exclude='.git/' --exclude='node_modules/' --exclude='dist/' --exclude='python/' --exclude='models/' ../anchorcastapp/ ./
 ```
 
-Stop if the import reports conflicting keys. The helper intentionally preserves a different existing destination configuration rather than overwriting it.
+The source includes the public HTTPS registration endpoint and verification key from the repository. If your local copy has a newer public configuration or a different build seed, preserve it separately and review the changes before copying. Private service keys, mail credentials, certificates, signing passwords and user content belong outside the repository.
 
-### Windows PowerShell
+The ZIP includes the original KJV file at `data/kjv.json`. The ignore rules exclude other local data. Keep only the intended public KJV in the release checkout. Electron Builder can package files from the working tree even if Git ignores them. Keep additional licensed translations in the user profile.
 
-```powershell
-$AnchorCastNewSource = "C:\absolute\path\to\extracted\anchorcastapp"
-$AnchorCastRepository = "C:\Coding\Java\AnchorCast"
+## 2. Verify the source
 
-Set-Location $AnchorCastRepository
-git switch -c update/anchorcast-1.9.0-complete
-if ($LASTEXITCODE -ne 0) { throw "Could not create the update branch." }
+Use Node.js 24 and install the locked dependencies separately on each machine. The normal installation downloads the platform’s Electron and FFmpeg binaries. Use `npm ci --ignore-scripts` only for a source-only check with separately installed FFmpeg and ffprobe.
 
-robocopy $AnchorCastNewSource $AnchorCastRepository /E /XD .git node_modules dist /XF registration-service.json
-if ($LASTEXITCODE -ge 8) { throw "Source copy failed." }
-
-if (-not (Test-Path "src\registration-service.json")) {
-  Copy-Item "$AnchorCastNewSource\src\registration-service.json" "src\registration-service.json"
-}
-node scripts/import-registration-config.cjs --from="$AnchorCastNewSource"
-if ($LASTEXITCODE -ne 0) { throw "Registration configuration needs review." }
-```
-
-Both copies include the hidden `.github`, `.gitignore` and `.gitattributes` files. Neither command uses a mirror/delete option. Keep your existing native runtime folders in place.
-
-## 4. Remove obsolete files left in an existing checkout
-
-Run the following from the updated repository root after the source copy. The default command previews the explicit removal list without changing files:
-
-```bash
-node scripts/clean-legacy-files.cjs
-```
-
-Review the proposed files, including any local changes or notes you want to retain. Then apply the cleanup:
-
-```bash
-node scripts/clean-legacy-files.cjs --apply
-```
-
-The helper removes only allowlisted files whose content matches the known legacy version (with text line endings normalized). Locally modified files are reported and left in place for manual review. It backs up matching files outside the project before removing them. Keep the reported backup until you have reviewed the update. It does not use wildcard deletion or mirror the project, and it leaves the working registration configuration, native runtime folders and unrelated files in place. Released notes now live in `documentation/releases/`; their obsolete root copies are cleanup candidates.
-
-Do not replace these commands with a recursive delete of `scripts/`, all JSON files, or all versioned filenames. Some regression tests still carry the version of the bug they protect against.
-
-The [cleanup report](documentation/maintenance/CLEANUP_REPORT.md) contains the exact retired and relocated file list, migration behavior, and current validation results.
-
-## 5. Install and verify the public project
-
-Use Node.js 24 for the supplied checks. Run these from the updated repository root:
-
-```bash
+```sh
 npm ci
-node scripts/verify-maintenance-fix.cjs
-node scripts/verify-presentations.cjs
-node scripts/verify-pdf-renderer.cjs --platform=all
+npm run verify:source
+node scripts/verify-registration-service.cjs
+npm run verify:presentations
+npm run verify:pdf
+npm run test:bible
 npm test
 ```
 
-`npm test` runs the current full regression suite. Audio integration cases use local FFmpeg tools; the MP3 metadata case explicitly skips if `ffprobe` is unavailable. You can set `AUDIO_TEST_FFMPEG` and `AUDIO_TEST_FFPROBE` to installed test executables. Browser component scripts are optional developer checks requiring Python Playwright and a working Chromium executable specified by `CHROMIUM_PATH`. `npm run test:maintenance` remains available for the focused maintenance regressions. These checks no longer require the private registration-service or dashboard repositories. `npm ci` installs this project's locked dependencies; run it on the build machine so Electron and FFmpeg are installed for that machine. Do not copy Windows `node_modules` onto the Mac.
+The registration check validates the public configuration locally. It sends no email. The default suite includes the Bible tests and the update metadata checks. Some media tests also use ffprobe. Run the optional desktop PDF smoke test on a machine with a graphical session.
 
-For a source checkout that has not yet imported its public registration config, `npm run verify:source` is available. It deliberately skips production configuration readiness. Installer builds still reject the empty template.
+```sh
+npx --no-install electron scripts/smoke-pdf-renderer-electron.cjs
+npm start
+```
 
-`MAINTENANCE_PATCH_MANIFEST.json` and `PRESENTATIONS_PATCH_MANIFEST.json` describe this assembled source. Later intentional code changes need corresponding reviewed manifest updates. Do not replace these manifests with an earlier patch's versions.
+If a source manifest fails, review the named difference against the ZIP. The PDF bundle is included under `assets/pdfjs`. If those resources were omitted during a manual copy, restore that folder or regenerate it with `node scripts/prepare-pdf-renderer.cjs` after installing the locked dependencies. Repeat verification.
 
-## 6. Commit and push your branch
+## 3. Review and commit
 
-```bash
+The released v1.9.0 source notes have moved to `documentation/releases/`. Copying a new project over an existing checkout can leave prior root files in place. Run `npm run clean:legacy` to preview eligible old copies. If the list matches what you intend to retire, `npm run clean:legacy -- --apply` backs up matching unmodified files outside the checkout before removing them. Modified files stay in place.
+
+The upstream repository also tracked a Windows-only `ndi-addon/build` directory. Ignore rules do not untrack existing Git entries. Avoid committing compiler output from a local rebuild. If you choose to remove generated binaries from version control, review `git ls-files ndi-addon/build` first and use `git rm -r --cached --ignore-unmatch ndi-addon/build` in the checkout. This keeps local files. Rebuild the addon separately on each platform as described below.
+
+Use Git for this update so that hidden workflows and all PDF resources are included. Review the staged changes before committing.
+
+```sh
 git status --short
-git diff --stat
-git add .
+git add -A
 git diff --cached --stat
-git commit -m "Update AnchorCast to complete v1.9.0 source and fixes"
-git push -u origin update/anchorcast-1.9.0-complete
+git diff --cached --name-only
+git ls-files src/renderer/js/bible-import.js data/kjv.json assets/pdfjs/ANCHORCAST_PDF_BUNDLE.json .github/workflows
+git commit -m "Release AnchorCast v1.9.1 with reliable Bible JSON imports"
+git push -u origin fix/bible-import-1.9.1
 ```
 
-Review the staged files before committing. `src/registration-service.json` should be included; private keys and environment files must not be included. `.gitignore` does not untrack files that were already committed, so review any pre-existing tracked runtime or credential files separately.
+Review any unfamiliar changes before running the commit and push commands. Creating this branch does not publish installers. The source workflow runs on pull requests, pushes to main and manual dispatch.
 
-Open a pull request for that branch and merge it after the source checks pass. Your website's existing Vercel project should keep `docs` as its root. Merging a connected production branch can trigger its normal website deployment; the two separately connected service repositories remain independent.
+## 4. Prepare platform inputs
 
-The new `anchorcastapp.yml` workflow runs source and regression checks with read-only repository permissions. It does not publish installers or contact the registration provider. The existing notarization workflow remains manual; it operates on an explicitly selected release asset and is not a build workflow.
-
-## 7. Prepare the M3 Mac installer inputs
-
-The source archive includes the Mac icon, NDI source and build configuration. It cannot include the Python runtime, speech models or compiled NDI binaries that currently live on your Mac.
-
-| Local input | Light | Full |
+| Build input | Windows x64 | macOS arm64 or x64 |
 | --- | --- | --- |
-| Working `src/registration-service.json` | Required | Required |
-| ARM64 Electron/FFmpeg from `npm ci` | Required | Required |
-| Your compatible `python/` folder with Whisper packages | Required | Required |
-| `ndi-addon/build/Release/ndi_sender.node` and `libndi.dylib` | Required by the existing installer configuration | Required by the existing installer configuration |
-| Complete `models/models--Systran--faster-whisper-small.en/` cache | Download in the app | Required for the offline Full edition |
+| Electron and FFmpeg | Run `npm ci` on Windows | Run `npm ci` under the target Node architecture |
+| Python with faster-whisper and ctranslate2 | Restore `python/python.exe` and the rest of your portable runtime | Restore the matching relocatable runtime in `python/` with `bin/python3` or `bin/python3.12` |
+| Full speech model | Restore the complete `models/models--Systran--faster-whisper-small.en` cache | Same model folder, including references, snapshots and blobs |
+| Native NDI output | `ndi_sender.node` and `Processing.NDI.Lib.x64.dll` | `ndi_sender.node` and `libndi.dylib` for the target architecture |
+| Visual C++ redistributable | Restore `vc_redist.x64.exe` at the root for an offline installer | Not applicable |
 
-**Light still bundles Python; it omits the bundled speech model.** Preserve the tested `python/` and native NDI build folder from your current Mac checkout. Preserve `models/` as well when building Full. If these folders exist only in the working checkout, copy those folders locally; they stay ignored by Git.
+The platform runtimes, model cache, proprietary SDKs, generated native modules and signing identities stay on the build machines. Use the matching inputs from your successful v1.9.0 builds. Full includes the local model. Light uses the in-app model download. A build can finish with missing optional resources, so check the packaged result before describing it as offline-ready.
 
-If the NDI binaries need rebuilding, install the NDI SDK for Apple and Xcode Command Line Tools, then use the recovered Mac build script:
+## 5. Build on Windows x64
 
-```bash
-bash ndi-addon/build-ndi.sh --arch=arm64
+For NDI, restore the working Windows pair under `ndi-addon/build/Release/`. To rebuild it, install the NDI 6 SDK, Visual Studio C++ build tools and node-gyp. Run `cmd.exe /d /c ndi-addon\build-ndi.bat` from the project root. The helper installs the locked addon dependency and targets the project’s Electron version.
+
+```powershell
+.\python\python.exe -c "import faster_whisper, ctranslate2"
+npm run build:win:full
+npm run build:win:light
+npm run build:win:update -- --publish never
 ```
 
-The script requires this project's installed Electron, links to the Mac SDK, copies `libndi.dylib`, checks binary architecture and verifies loading in the matching Electron runtime. It does not fall back to a system-Node build. Native compilation must be checked on the Mac; it was not executed while assembling this archive.
+Keep `latest.yml` from the **Update** build alongside `AnchorCastUpdate_v1.9.1.exe`. Inspect the version and path before uploading. Full and Light can also produce metadata in the same output directory.
 
-Verify Light inputs and run the established build command:
+## 6. Build on macOS
 
-```bash
+Use the matching architecture for Node, Electron, FFmpeg, Python and NDI. Confirm the environment with `node -p "process.platform + '/' + process.arch"`. Install Xcode Command Line Tools and the NDI SDK for Apple when rebuilding NDI. If the correct addon and library are already available, the first command in each block can be omitted.
+
+**Apple Silicon**
+
+```sh
+bash ndi-addon/build-ndi.sh --arch=arm64
 node scripts/verify-mac-build-inputs.cjs --arch=arm64 --variant=light
 npm run build:mac:light:arm
-```
-
-For Full, after supplying the complete bundled model cache:
-
-```bash
 node scripts/verify-mac-build-inputs.cjs --arch=arm64 --variant=full
 npm run build:mac:full:arm
+npm run build:mac:update:arm -- --publish never
 ```
 
-These npm build commands retain your preparation, PDF/registration guard and Python-copy hooks. The commands use `--publish never`. They produce build artifacts under `dist/`; this does not itself establish successful signing or notarization.
+**Intel**
 
-The old `setup_whisper.bat`/`.sh` resource files are retained for compatibility, but the current in-app setup/download/retry flow uses `src/whisper-setup.js` and direct Python invocation. Do not use the old scripts to test the fixed in-app flow.
-
-## 8. Windows and Intel Mac builds
-
-Use the same clean source on both platforms, with each machine's matching native runtime files. Run `npm ci` on the intended build machine; do not transfer `node_modules/`, Python or compiled NDI binaries between Windows and macOS.
-
-| Target | Light | Full |
-| --- | --- | --- |
-| Windows | `npm run build:win:light` | `npm run build:win:full` |
-| Apple Silicon Mac | `npm run build:mac:light:arm` | `npm run build:mac:full:arm` |
-| Intel Mac | `npm run build:mac:light:x64` | `npm run build:mac:full:x64` |
-
-For Intel Mac, run the matching input check before the selected build:
-
-```bash
+```sh
+bash ndi-addon/build-ndi.sh --arch=x64
 node scripts/verify-mac-build-inputs.cjs --arch=x64 --variant=light
+npm run build:mac:light:x64
+node scripts/verify-mac-build-inputs.cjs --arch=x64 --variant=full
+npm run build:mac:full:x64
+npm run build:mac:update:x64 -- --publish never
 ```
 
-Use `--variant=full` for Full. The check requires matching x64 Electron, Python, NDI and FFmpeg inputs on the Mac. The cleaned Mac Full/Light configurations let the existing command choose the architecture; hardcoded target architecture overrides were removed. These commands build separate ARM64 and Intel installers; this project does not supply a verified universal-Mac build workflow.
+The existing shortcut `npm run build:mac` builds the Apple Silicon Full and Light editions only. Use the explicit Intel commands above in the Intel environment.
 
-The existing Update and standalone Timer build commands remain available. Keep the release marked Unreleased until the installers you intend to distribute have passed their native installation and feature checks.
+## 7. Inspect release outputs
 
-## 9. What has and has not been verified
+The standard output folder is `dist/`. Keep each target’s files separately until you have checked them.
 
-The current source test report distinguishes this archive's checks from your earlier successful Mac run. Your previously posted logs established native PDF rendering and `small.en` startup on your Mac. This archive was assembled and its automated desktop tests run on Linux.
+| Target | Setup installers | Update package and metadata |
+| --- | --- | --- |
+| Windows x64 | `AnchorCastSetup_v1.9.1_full.exe`, `AnchorCastSetup_v1.9.1_light.exe` | `AnchorCastUpdate_v1.9.1.exe`, `latest.yml` |
+| Apple Silicon | `AnchorCast_v1.9.1_full_arm64.dmg`, `AnchorCast_v1.9.1_light_arm64.dmg` | `AnchorCastUpdate_v1.9.1_arm64.dmg`, `latest-arm64-mac.yml` |
+| Intel Mac | `AnchorCast_v1.9.1_full_x64.dmg`, `AnchorCast_v1.9.1_light_x64.dmg` | `AnchorCastUpdate_v1.9.1_x64.dmg`, `latest-x64-mac.yml` |
 
-Before distributing a new DMG, test the installed app: registration/activation, first-time Whisper setup and cancellation, microphone transcription, PDF import/restart/delete, and NDI output. Check the signed application and notarized installer on the Mac. Those native results are not inferred from a passing source workflow.
+The Mac Full targets also produce ZIP archives. Match each update file to the final signed package. If stapling changes an artifact, verify any checksums distributed with that artifact against the final bytes. Use your existing signing and notarization setup. The manual **Notarize Existing macOS DMG** workflow processes a signed DMG already present in the selected GitHub release and replaces that asset after validation. Its v1.9.1 defaults target the Apple Silicon update. Select each other filename explicitly.
 
-No GitHub commit, push, release upload, Vercel deployment, registration request or email was performed when preparing this source archive.
+Finish the [native release checklist](V1.9.1_RELEASE_UPDATE_README.md) before publishing. Use [the user-facing notes](RELEASE_NOTE_v1.9.1.md) for the release description.

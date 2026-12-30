@@ -1,6 +1,6 @@
 @echo off
 echo.
-echo   ✝  SermonCast NDI Addon Builder
+echo   ✝  AnchorCast NDI Addon Builder
 echo   ---------------------------------
 echo.
 echo   This builds the native NDI sender using the official NDI 6 SDK.
@@ -24,15 +24,21 @@ if not exist "C:\Program Files\NDI\NDI 6 SDK\Include\Processing.NDI.Lib.h" (
 echo   NDI SDK found.
 
 echo   Installing node-addon-api...
-npm install --ignore-scripts
+call npm ci --ignore-scripts --no-audit --no-fund
 if %errorlevel% neq 0 (
-    echo   ERROR: npm install failed
+    echo   ERROR: npm ci failed
     if not defined ANCHORCAST_NONINTERACTIVE pause
     exit /b 1
 )
 
 echo   Building native addon...
-node-gyp rebuild
+set "ELECTRON_VERSION="
+for /f "tokens=*" %%V in ('node -p "require('../node_modules/electron/package.json').version"') do set "ELECTRON_VERSION=%%V"
+if not defined ELECTRON_VERSION (
+    echo   ERROR: Run npm ci in the project root first.
+    exit /b 1
+)
+call node-gyp rebuild --target=%ELECTRON_VERSION% --arch=x64 --dist-url=https://electronjs.org/headers
 if %errorlevel% neq 0 (
     echo.
     echo   Build failed. Common fixes:
@@ -47,7 +53,7 @@ echo.
 echo   ✓ NDI addon built successfully!
 echo   File: build\Release\ndi_sender.node
 echo.
-echo   Restart SermonCast — NDI output will now use the official NDI SDK.
-echo   In OBS/vMix: look for "SermonCast" in NDI sources.
+echo   Restart AnchorCast — NDI output will now use the official NDI SDK.
+echo   In OBS/vMix: look for "AnchorCast" in NDI sources.
 echo.
 if not defined ANCHORCAST_NONINTERACTIVE pause

@@ -1,6 +1,6 @@
 {
   "name": "anchorcast",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "AI-powered worship presentation, sermon transcript and Bible casting app for churches",
   "main": "src/main.js",
   "author": "AnchorCast",
@@ -45,6 +45,7 @@
     "verify:mac:identity": "security find-identity -v -p codesigning",
     "notarize:mac": "node scripts/notarize-mac-cli.js",
     "test:detection-grouping": "node --test scripts/test-detection-grouping.cjs",
+    "test:bible": "node --test scripts/test-bible-import.cjs",
     "test:maintenance": "node scripts/test-maintenance-fix.cjs",
     "verify:source": "node scripts/verify-maintenance-fix.cjs --source-only",
     "verify:mac:inputs": "node scripts/verify-mac-build-inputs.cjs --arch=arm64 --variant=light",

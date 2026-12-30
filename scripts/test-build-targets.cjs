@@ -51,3 +51,34 @@ for (const [suffix, architecture] of [['arm', 'arm64'], ['x64', 'x64']]) {
     assert.deepEqual(selected.get(architecture), ['dmg']);
   });
 }
+
+// Use the locked builder to check the filenames the installed updater requests.
+// Synthetic file metadata keeps this test offline and independent of the host OS.
+const { createUpdateInfoTasks } = require('app-builder-lib/out/publish/updateInfoBuilder');
+for (const [suffix, targetArch] of [['arm', 'arm64'], ['x64', 'x64'], ['win', 'x64']]) {
+  const windows = suffix === 'win';
+  test((windows ? 'Windows' : 'macOS ' + targetArch) + ' update metadata names match the installed client', async () => {
+    const configName = windows ? 'electron-builder-win-update.json' : 'electron-builder-mac-update-' + suffix + '.json';
+    const config = JSON.parse(fs.readFileSync(path.join(root, configName)));
+    const version = require('../package.json').version;
+    const platform = windows ? Platform.WINDOWS : Platform.MAC;
+    const spec = windows ? config.win : config.mac;
+    const file = spec.artifactName.replace('${version}', version).replace('${ext}', windows ? 'exe' : 'dmg');
+    const expected = windows ? 'latest.yml' : 'latest-' + targetArch + '-mac.yml';
+    assert.equal(file, 'AnchorCastUpdate_v' + version + (windows ? '.exe' : '_' + targetArch + '.dmg'));
+    if (!windows) {
+      const client = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
+      assert.ok(client.includes("'" + expected.slice(0, -4) + "'"));
+    }
+    const packager = {
+      platform, config, platformSpecificBuildOptions: spec,
+      appInfo: { version }, getResource: async () => null,
+    };
+    const tasks = await createUpdateInfoTasks({
+      packager, arch: Arch[targetArch], file, target: { outDir: 'dist' }, updateInfo: { sha512: 'fixture' },
+    }, config.publish);
+    assert.deepEqual(tasks.map(t => path.basename(t.file)), [expected]);
+    assert.equal(tasks[0].info.version, version);
+    assert.equal(tasks[0].info.path, file);
+  });
+}

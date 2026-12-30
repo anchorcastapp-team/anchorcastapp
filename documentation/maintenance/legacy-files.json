@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "appVersion": "1.9.0",
+  "appVersion": "1.9.1",
   "baselineArchive": "AnchorCast_v1.9.0_GitHub_Project.zip",
   "baselineSha256": "65b08a42c40f9a05284bf4333efce071252a3cc2516cec47ce6888be1128aa00",
   "notes": "Only unchanged listed files are eligible. Text hashes normalize CRLF to LF. Modified or linked files are preserved. Also includes the two superseded unpublished 1.8.2 release guides.",
@@ -249,7 +249,7 @@
       "sha256": "6c6aae1af294c9be32eba1a0401648a800edccba6999a0d423d265bd246e6fee",
       "text": true,
       "action": "superseded",
-      "replacement": "RELEASE_NOTE_v1.9.0.md"
+      "replacement": "RELEASE_NOTE_v1.9.1.md"
     },
     {
       "path": "SCRIPTURE_DETECTION_FIX.md",
@@ -358,7 +358,7 @@
       "sha256": "c7dcf461f37394d11d69212bd4922f182f911bf515a63eeb4b4c3a0bbff94ce4",
       "text": true,
       "action": "superseded",
-      "replacement": "V1.9.0_RELEASE_UPDATE_README.md"
+      "replacement": "V1.9.1_RELEASE_UPDATE_README.md"
     },
     {
       "path": "V8_AUDIO_ASSETS_PATH_NOTES.md",
@@ -564,6 +564,20 @@
       "sha256": "242f48c7331c1d3f79224869e83da43391744c5c2132f491a8b01800391faf23",
       "text": true,
       "action": "retired"
+    },
+    {
+      "path": "RELEASE_NOTE_v1.9.0.md",
+      "sha256": "f0c91518cc32def4b810f1871f02ef2b4bb0807f3fce1d1c959f3f2b6220ffdd",
+      "text": true,
+      "action": "archived",
+      "replacement": "documentation/releases/RELEASE_NOTE_v1.9.0.md"
+    },
+    {
+      "path": "V1.9.0_RELEASE_UPDATE_README.md",
+      "sha256": "2cfd279a969614a7c6f9cdea10978ed0c098f62c5d48c8a6e2056ed17111110d",
+      "text": true,
+      "action": "archived",
+      "replacement": "documentation/releases/V1.9.0_RELEASE_UPDATE_README.md"
     }
   ]
 }

@@ -2,6 +2,22 @@
 
 All notable changes to **AnchorCast** are documented here.
 
+## [1.9.1] — Unreleased
+
+### Bible Manager
+
+- Fixed the **Processing…** message that could stay on screen after a successful import or a failure. The importer reports the saved translation code and verse count, or explains the problem.
+- Unified file selection, drag and drop, and pasted JSON in Bible Manager and Preferences. Both desktop screens now convert supported nested records into the flat format used for search and projection.
+- Checked for usable verse records, kept numeric book IDs when a name is also present, and added a warning for skipped records. A name such as “1 John” alone cannot be mistaken for book 1.
+- Allowed retries with the same file, cleared completed custom abbreviations and added confirmation for replacing a listed translation. Suppressed overlapping imports in the same window.
+- Distinguished a confirmed save from a failed list refresh or an unanswered save. Older unrecognized files can be imported again from their original JSON.
+
+### Packaging and checks
+
+- Restored the original 31,102-verse KJV file and the complete staged PDF.js resources to the source distribution. Preserved the current public registration configuration and the manual macOS notarization workflow.
+- Corrected the update metadata filenames used for Apple Silicon and Intel. Updated native addon preparation to use the matching Electron target and platform helpers.
+- Added Bible import regressions, synthetic fixtures and update filename tests. Updated the project version, verification manifests and [build guide](GITHUB_UPDATE_GUIDE.md). See [release notes](RELEASE_NOTE_v1.9.1.md).
+
 ## [1.9.0] — Released
 
 The work prepared under that development version is consolidated here, including registration, macOS Whisper setup, Scripture waiting-state and presentation/PDF fixes. **v1.8.0 and v1.8.1 have already been released**; their history is retained below. 

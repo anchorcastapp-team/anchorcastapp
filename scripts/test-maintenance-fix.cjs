@@ -3,6 +3,7 @@
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const tests = [
+  'test-bible-import.cjs',
   'test-registration-fix.cjs', 'test-registration-client.cjs',
   'test-import-registration-config.cjs', 'test-registration-packaging.cjs',
   'test-transcription-registration.cjs', 'test-network-registration.cjs',

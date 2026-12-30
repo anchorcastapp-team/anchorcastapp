@@ -118,6 +118,6 @@ test('standalone package includes shared timer helper and runtime versions agree
  assert(config.files.includes('src/renderer/js/timer-utils.js'));
  const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
  const lock=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json'),'utf8'));
- assert.equal(pkg.version,'1.9.0');assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);
+ assert.equal(pkg.version,'1.9.1');assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);
  for(const name of ['index','projection','countdown-window'])assert(fs.readFileSync(path.join(root,'src/renderer',name+'.html'),'utf8').includes('js/timer-utils.js'));
 });

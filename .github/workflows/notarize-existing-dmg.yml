@@ -5,15 +5,15 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release containing the DMG, example: v1.9.0"
+        description: "Release containing the DMG, example: v1.9.1"
         type: string
         required: true
-        default: "v1.9.0"
+        default: "v1.9.1"
       dmg_name:
         description: "Exact DMG filename in that release (no path or wildcards)"
         type: string
         required: true
-        default: "AnchorCastUpdate_v1.9.0_arm64.dmg"
+        default: "AnchorCastUpdate_v1.9.1_arm64.dmg"
 
 permissions:
   contents: write
@@ -41,7 +41,7 @@ jobs:
           set -euo pipefail
           case "$RELEASE_TAG" in
             ""|-*|*$'\r'*|*$'\n'*)
-              echo "::error::Enter a release tag such as v1.9.0, without line breaks or a leading dash."
+              echo "::error::Enter a release tag such as v1.9.1, without line breaks or a leading dash."
               exit 1
               ;;
           esac

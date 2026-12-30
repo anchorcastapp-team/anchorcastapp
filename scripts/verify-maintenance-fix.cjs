@@ -10,16 +10,16 @@ function check(name, fn) {
   try { fn(); console.log('PASS ' + name); }
   catch (error) { failures++; console.error('FAIL ' + name + ' — ' + error.message); }
 }
-console.log('AnchorCast 1.9.0 — registration, Whisper setup and detection maintenance');
+console.log('AnchorCast 1.9.1 — Bible imports and desktop source');
 check('Application and lockfile version', () => {
   for (const file of ['package.json', 'package-lock.json']) {
     const data = JSON.parse(fs.readFileSync(path.join(root, file)));
-    if (data.version !== '1.9.0' || (data.packages?.[''] && data.packages[''].version !== '1.9.0')) throw new Error('This source package targets AnchorCast 1.9.0. Review release version changes explicitly.');
+    if (data.version !== '1.9.1' || (data.packages?.[''] && data.packages[''].version !== '1.9.1')) throw new Error('This source package targets AnchorCast 1.9.1. Review release version changes explicitly.');
   }
 });
 check('Maintenance manifest', () => {
   manifest = JSON.parse(fs.readFileSync(path.join(root, 'MAINTENANCE_PATCH_MANIFEST.json'), 'utf8'));
-  if (manifest.appVersion !== '1.9.0' || manifest.revision !== 'anchorcastapp-clean-source-v1.9.0-r2' || !manifest.files) throw new Error('Copy the public-project manifest with its matching files.');
+  if (manifest.appVersion !== '1.9.1' || manifest.revision !== 'anchorcastapp-clean-source-v1.9.1-r1' || !manifest.files) throw new Error('Copy the public-project manifest with its matching files.');
 });
 for (const [name, entry] of Object.entries(manifest?.files || {})) check(name, () => {
   if (path.isAbsolute(name) || name.includes('\\') || name.includes(':') || name.split('/').some(piece => !piece || piece === '.' || piece === '..')) throw new Error('Invalid manifest path.');

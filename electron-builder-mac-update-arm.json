@@ -10,7 +10,7 @@
       "owner": "anchorcastapp-team",
       "repo": "anchorcastapp",
       "releaseType": "release",
-      "channel": "latest-mac-arm64-mac"
+      "channel": "latest-arm64"
     }
   ],
   "files": [
