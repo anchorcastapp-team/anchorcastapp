@@ -2,7 +2,7 @@
 
 All notable changes to **AnchorCast** are documented here.
 
-## [1.9.1] — Unreleased
+## [1.9.1] — Released
 
 ### Bible Manager
 
