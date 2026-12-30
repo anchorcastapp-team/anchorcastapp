@@ -10600,7 +10600,7 @@ function showAboutModal() {
     <div style="background:#1a1a2e;border:1px solid #333;border-radius:14px;padding:36px 40px;max-width:440px;width:90%;color:#e0e0e0;font-family:inherit;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.6);position:relative;">
       <div style="font-size:14px;letter-spacing:2px;text-transform:uppercase;color:#888;margin-bottom:6px;">&#10022;</div>
       <h2 style="margin:0 0 4px;font-size:24px;color:#fff;font-weight:700;">AnchorCast</h2>
-      <div style="font-size:13px;color:#888;margin-bottom:18px;">v1.9.0</div>
+      <div style="font-size:13px;color:#888;margin-bottom:18px;">v1.9.1</div>
       <p style="font-size:14px;line-height:1.7;color:#bbb;margin:0 0 18px;">
         AI-powered worship presentation, live sermon transcription &amp; Bible verse display for churches.
       </p>

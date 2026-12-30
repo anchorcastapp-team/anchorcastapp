@@ -1,4 +1,4 @@
-# ⚓ AnchorCast v1.9.0
+# ⚓ AnchorCast v1.9.1
 ### *Free & Open-Source AI Church Presentation Software*
 
 <!-- SourceForge recognition: image links only; no JavaScript required. -->
@@ -22,6 +22,23 @@
 </p>
 
 > 🆓 **Free forever. No subscription. No trial. No credit card.**
+
+---
+
+## What's new in v1.9.1
+
+**Bible imports now finish with a visible result.** Bible Manager shows the translation code and verse count after a save. Invalid files and registration or storage errors produce a message you can act on. Both desktop import screens now accept the same supported JSON structures.
+
+[Release notes](RELEASE_NOTE_v1.9.1.md) · [Changelog](CHANGELOG.md) · [GitHub and build guide](GITHUB_UPDATE_GUIDE.md) · [Release checklist](V1.9.1_RELEASE_UPDATE_README.md)
+
+### Import a Bible translation
+
+1. Open **Tools → Bible Manager** or **Settings → Preferences → Bible Versions → General**.
+2. Check **Installed Translations** first. If a previous upload appeared stuck, it may already be listed. Select the translation and verify a verse before trying again.
+3. Select a JSON file under **Upload New Translation**, drag it onto the upload area, or use **Custom Translation** to paste JSON. For a custom code, enter 1–10 letters (A–Z) or digits. The importer prompts before replacing a version listed as installed.
+4. Check the saved count, select the translation in the main window and look up a familiar verse. Keep your source file. If the list could not refresh, reopen Bible Manager before retrying.
+
+Use numeric book IDs from 1 to 66. AnchorCast supports a flat verse array and nested books, chapters and verses. These [flat](scripts/fixtures/bibles/ACFLAT.json) and [nested](scripts/fixtures/bibles/ACNEST.json) examples contain synthetic text for testing. Only import translations you have permission to use. Additional translations require registration.
 
 ---
 
@@ -57,7 +74,7 @@ On Windows, double-click `start.bat`.
 ## 📥 Download
 
 👉 **[anchorcastapp.com](https://www.anchorcastapp.com)** — Windows & macOS installers (Python + Whisper bundled, fully offline)  
-👉 **[GitHub Releases](https://github.com/anchorcastapp-team/anchorcastapp/releases)** — published versions and build variants; v1.9.0 installers will appear after release
+👉 **[GitHub Releases](https://github.com/anchorcastapp-team/anchorcastapp/releases)** — published versions and build variants. The v1.9.1 source is prepared for the next release.
 
 | Platform | Variant | Size | Description |
 |----------|---------|------|-------------|
@@ -115,7 +132,7 @@ On Windows, double-click `start.bat`.
 
 ### 🔒 Security & Reliability
 - **Offline-first** — works entirely without internet using local AI and local Bible data
-- **KJV bundled** by default; import any translation (NKJV, NIV, ESV, NLT, NASB, ASV) via JSON
+- **KJV bundled** with 31,102 verses. Import additional supported JSON translations from Bible Manager.
 - **Hardened security** — settings API auth, PBKDF2 PIN hashing, media protocol path restriction, CSP headers (v1.4.0)
 - **Role-based remote access** — PIN-protected operator controls, session tokens cleared on disconnect
 - **NDI + MJPEG** — professional and fallback streaming options built in
@@ -151,6 +168,7 @@ On Windows, double-click `start.bat`.
 | Next / Prev verse | `↓ / ↑` |
 | Clear display | `Ctrl+Backspace` |
 | Open Projection | `Ctrl+Shift+P` |
+| Open Bible Manager | `Ctrl+B` on Windows or `Cmd+B` on Mac |
 | Open Settings | `Ctrl+,` |
 | Help | `F1` |
 | Developer Tools | `F12` / `Ctrl+Shift+I` |
@@ -159,7 +177,18 @@ On Windows, double-click `start.bat`.
 
 ## 🔨 Build
 
-Follow [GITHUB_UPDATE_GUIDE.md](GITHUB_UPDATE_GUIDE.md) to import the working public registration configuration, retain platform-specific runtime files, clean obsolete files from an existing checkout and run the source checks before building.
+Follow the [GitHub update and build guide](GITHUB_UPDATE_GUIDE.md) for native build inputs, architecture selection and signing. The source contains the public registration settings, KJV, the offline PDF.js bundle and the npm lockfile. Restore the matching local Python, model and NDI resources on each build machine.
+
+After `npm ci`, check the source and run the regression tests.
+
+```bash
+npm run verify:source
+node scripts/verify-registration-service.cjs
+npm run verify:presentations
+npm run verify:pdf
+npm run test:bible
+npm test
+```
 
 ### Windows
 ```bash
@@ -169,7 +198,7 @@ npm run build:win:light    # Light installer — Python bundled, model downloads
 
 ### macOS
 ```bash
-# Apple Silicon (M1/M2/M3)
+# Apple Silicon
 npm run build:mac:full:arm
 npm run build:mac:light:arm
 
@@ -178,10 +207,14 @@ npm run build:mac:full:x64
 npm run build:mac:light:x64
 ```
 
-### Auto-Update packages (publish to GitHub)
+### Build update packages locally
+
+Run the matching command on each target machine. These commands leave publication to your release process.
+
 ```bash
-GH_TOKEN=your_token npm run build:update:win
-GH_TOKEN=your_token npm run build:update:mac   # runs arm64 + x64
+npm run build:win:update -- --publish never
+npm run build:mac:update:arm -- --publish never
+npm run build:mac:update:x64 -- --publish never
 ```
 
 ### Standalone Timer
@@ -209,6 +242,7 @@ src/
     └── js/
         ├── app.js             # Main app logic and operator workflow
         ├── ai-detection.js    # Bible verse detection engine + Sermon Notes AI
+        ├── bible-import.js    # Shared desktop JSON import and status handling
         ├── bible.js           # Bible database + n-gram indexes
         └── electron-shim.js   # Web-mode compatibility layer
 

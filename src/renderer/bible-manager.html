@@ -9,9 +9,8 @@
              style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
              connect-src 'self';">
   <title>AnchorCast Bible Manager</title>
-  <script src="js/electron-shim.js">
-function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-</script>
+  <script src="js/electron-shim.js"></script>
+  <script defer src="js/bible-import.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="css/app.css">
@@ -220,7 +219,7 @@ function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
       <div class="preview-thumb" id="sidebarPreview">
         <div style="font-size:9px;color:var(--dim);text-align:center;padding:8px">Live preview</div>
       </div>
-      <div class="preview-label" id="versionInfo">AnchorCast v1.9.0</div>
+      <div class="preview-label" id="versionInfo">AnchorCast v1.9.1</div>
     </div>
   </div>
 
@@ -575,13 +574,13 @@ function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
         </div>
 
         <div class="section-title">Upload New Translation</div>
-        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-zone" id="uploadZone" role="button" tabindex="0">
           <div class="uz-icon">📂</div>
           <div class="uz-title">Click or drag a Bible translation file here</div>
           <div class="uz-sub">Supported: .json (AnchorCast format) · KJV included built-in</div>
         </div>
-        <input type="file" id="fileInput" accept=".json" onchange="processFile(this.files[0])">
-        <div id="uploadStatus"></div>
+        <input type="file" id="fileInput" accept=".json">
+        <div id="uploadStatus" role="status"></div>
 
         <div class="section-title">Custom Translation (Advanced)</div>
         <div class="code-box">
@@ -590,15 +589,15 @@ function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
             style="margin-bottom:8px">
           <div class="code-title">Paste JSON Data</div>
           <textarea class="form-input" id="customJson" rows="5"
-            placeholder='{"1": {"1": {"1": "In the beginning..."}}}'
+            placeholder='[{"b":1,"c":1,"v":1,"t":"In the beginning..."}]'
             style="font-family:monospace;font-size:11px;resize:vertical"></textarea>
-          <button onclick="importCustom()"
+          <button type="button" id="importCustomButton"
             style="margin-top:8px;padding:7px 16px;background:rgba(201,168,76,.1);border:1px solid var(--gold-d);
               border-radius:var(--r);color:var(--gold);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer">
             Import Translation
           </button>
         </div>
-        <div id="customStatus"></div>
+        <div id="customStatus" role="status"></div>
       </div>
 
     </div><!-- /content-body -->
@@ -607,7 +606,7 @@ function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 
 <!-- Bottom bar -->
 <div class="bottom-bar">
-  <div class="version" id="versionInfo">AnchorCast v1.9.0</div>
+  <div class="version" id="versionInfo">AnchorCast v1.9.1</div>
   <div class="bottom-sp"></div>
   <button class="btn-cancel" onclick="closeManager()">Cancel</button>
   <button class="btn-save" onclick="closeManager()">Done</button>
@@ -717,6 +716,7 @@ async function loadBvmGrid() {
   }
   renderGrid();
   populateTranslationDropdown();
+  return installed;
 }
 
 function populateTranslationDropdown() {
@@ -771,55 +771,6 @@ function renderGrid() {
   }
 }
 
-function promptUpload(id) {
-  document.getElementById('customAbbrev').value = id;
-  document.getElementById('fileInput').click();
-}
-
-async function processFile(file) {
-  if (!file) return;
-  const status = document.getElementById('uploadStatus');
-  status.innerHTML = '<div class="status-msg msg-info">⏳ Processing…</div>';
-  try {
-    const text = await file.text();
-    const data = JSON.parse(text);
-    let abbrev = document.getElementById('customAbbrev')?.value.trim().toUpperCase();
-    if (!abbrev) {
-      abbrev = file.name.replace(/\.json$/i,'').replace(/[^A-Z0-9]/gi,'').toUpperCase().slice(0,8);
-    }
-    if (!abbrev) throw new Error('Could not determine abbreviation');
-    if (window.electronAPI?.importTranslation) {
-      const r = await window.electronAPI.importTranslation({ abbrev, data });
-      if (r?.ok || r?.success) {
-        status.innerHTML = `<div class="status-msg msg-ok">✓ ${escH(abbrev)} imported successfully</div>`;
-        await loadBvmGrid();
-      } else throw new Error(r?.error || 'Import failed');
-    }
-  } catch(e) {
-    status.innerHTML = `<div class="status-msg msg-err">⚠ ${escH(e.message)}</div>`;
-  }
-}
-
-async function importCustom() {
-  const abbrev = document.getElementById('customAbbrev')?.value.trim().toUpperCase();
-  const raw    = document.getElementById('customJson')?.value.trim();
-  const status = document.getElementById('customStatus');
-  if (!abbrev) { status.innerHTML = '<div class="status-msg msg-err">⚠ Enter an abbreviation first</div>'; return; }
-  if (!raw)    { status.innerHTML = '<div class="status-msg msg-err">⚠ Paste JSON data first</div>'; return; }
-  try {
-    const data = JSON.parse(raw);
-    if (window.electronAPI?.importTranslation) {
-      const r = await window.electronAPI.importTranslation({ abbrev, data });
-      if (r?.ok || r?.success) {
-        status.innerHTML = `<div class="status-msg msg-ok">✓ ${escH(abbrev)} imported successfully</div>`;
-        await loadBvmGrid();
-      } else throw new Error(r?.error || 'Import failed');
-    }
-  } catch(e) {
-    status.innerHTML = `<div class="status-msg msg-err">⚠ ${escH(e.message)}</div>`;
-  }
-}
-
 async function deleteTrans(id) {
   if (!confirm(`Remove ${id} translation? This cannot be undone.`)) return;
   if (window.electronAPI?.deleteTranslation) {
@@ -827,17 +778,6 @@ async function deleteTrans(id) {
     await loadBvmGrid();
   }
 }
-
-// ── Upload drag-drop ──────────────────────────────────────────
-const uploadZone = document.getElementById('uploadZone');
-uploadZone.addEventListener('dragover',  e => { e.preventDefault(); uploadZone.classList.add('over'); });
-uploadZone.addEventListener('dragleave', ()=> uploadZone.classList.remove('over'));
-uploadZone.addEventListener('drop', e => {
-  e.preventDefault(); uploadZone.classList.remove('over');
-  const file = e.dataTransfer.files[0];
-  if (file) processFile(file);
-});
-
 
 function escapeHtml(str='') {
   return String(str).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));

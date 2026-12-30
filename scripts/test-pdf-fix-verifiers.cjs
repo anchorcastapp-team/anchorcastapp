@@ -8,8 +8,8 @@ function fixture(t){
  const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'PRESENTATIONS_PATCH_MANIFEST.json'),'utf8'));
  for(const file of Object.keys(manifest.files)) {const dst=path.join(root,file);fs.mkdirSync(path.dirname(dst),{recursive:true});fs.copyFileSync(path.join(ROOT,file),dst);}
  json(path.join(root,'PRESENTATIONS_PATCH_MANIFEST.json'),manifest);
- json(path.join(root,'package.json'),{name:'anchorcast',version:'1.9.0'});
- json(path.join(root,'package-lock.json'),{version:'1.9.0',packages:{'':{version:'1.9.0'}}});
+ json(path.join(root,'package.json'),{name:'anchorcast',version:'1.9.1'});
+ json(path.join(root,'package-lock.json'),{version:'1.9.1',packages:{'':{version:'1.9.1'}}});
  // Syntax/shape fixtures for the verifier, not a native Electron process.
  fs.writeFileSync(path.join(root,'src/main.js'),"if(false){require('./presentation-library').install({getRendererPort:()=>0,getMainWindow:()=>null,getEditorWindow:()=>null,getPythonCandidates:()=>[]});}\n");
  const preload="module.exports={getPresentations:()=>{},getCreatedPresentations:()=>{},saveCreatedPresentations:()=>{},deletePresentation:()=>{},getPathForFile:()=>{},importThemeBgFile:()=>{}};\n";

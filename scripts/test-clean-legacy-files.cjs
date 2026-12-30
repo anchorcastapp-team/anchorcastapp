@@ -9,8 +9,8 @@ function fixture(t, rows = [{ path: 'OLD_PATCH.md', content: 'Original patch not
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'anchorcast-cleanup-test-'));
   t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
   const root = path.join(parent, 'project'); fs.mkdirSync(root);
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'anchorcast', version: '1.9.0' }));
-  const list = { schemaVersion: 1, appVersion: '1.9.0', files: [] };
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'anchorcast', version: '1.9.1' }));
+  const list = { schemaVersion: 1, appVersion: '1.9.1', files: [] };
   for (const row of rows) {
     const file = path.join(root, row.path); fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, row.content);
@@ -37,7 +37,7 @@ test('Cleanup backs up exact legacy files outside the project and is repeatable'
     assert.equal(digest(fs.readFileSync(path.join(result.backup, row.path)), true), row.sha256);
   }
   assert.equal(JSON.parse(fs.readFileSync(path.join(result.backup, 'BACKUP_INDEX.json'))).files.length, 2);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'package.json'))).version, '1.9.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'package.json'))).version, '1.9.1');
   const repeat = cleanup(f.root, { list: f.list, apply: true });
   assert.equal(repeat.backup, null); assert(repeat.results.every(row => row.status === 'absent'));
 });
@@ -85,7 +85,7 @@ test('Invalid and protected entries abort the complete plan before any removal',
 });
 test('An older checkout cannot be cleaned before copying the current source', t => {
   const f = fixture(t); fs.writeFileSync(path.join(f.root, 'package.json'), JSON.stringify({ name: 'anchorcast', version: '1.8.1' }));
-  assert.throws(() => cleanup(f.root, { list: f.list, apply: true }), /Copy the clean v1.9.0/);
+  assert.throws(() => cleanup(f.root, { list: f.list, apply: true }), /Copy the clean v1.9.1/);
   assert(fs.existsSync(path.join(f.root, 'OLD_PATCH.md')));
 });
 test('Backup failure leaves every original file in place', t => {

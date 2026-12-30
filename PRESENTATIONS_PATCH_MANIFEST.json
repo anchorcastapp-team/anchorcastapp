@@ -1,14 +1,14 @@
 {
-  "revision": "presentations-persistence-v1.9.0-clean-r2",
-  "appVersion": "1.9.0",
+  "revision": "presentations-persistence-v1.9.1-clean-r1",
+  "appVersion": "1.9.1",
   "manualHookRequired": false,
   "files": {
     "CHANGELOG.md": {
-      "sha256": "d7eec96cd838d71e3215a04df51da463aa84bb173135b6870fb48cf9495614c3",
+      "sha256": "3e4fc6b51b7e0c1d077a5851676a5524baa51be7a45fbea40a5fec54273ea8df",
       "text": true
     },
-    "RELEASE_NOTE_v1.9.0.md": {
-      "sha256": "f0c91518cc32def4b810f1871f02ef2b4bb0807f3fce1d1c959f3f2b6220ffdd",
+    "RELEASE_NOTE_v1.9.1.md": {
+      "sha256": "bb78bc60976848113cac30315d780efcbc8a10d2f17a1cc7c4867a08ea2a2e6d",
       "text": true
     },
     "scripts/check-pdf-renderer-build.cjs": {
@@ -48,7 +48,7 @@
       "text": true
     },
     "scripts/test-pdf-fix-verifiers.cjs": {
-      "sha256": "3d531dbc90099cb100bf1ecd47ba96ac3a9343ce6eb9f92b9ba098dbf77fb70e",
+      "sha256": "c3494394cbeab0d8f19980d7309f6532c3002921747f2dfd1ef6db948e0e07e6",
       "text": true
     },
     "scripts/test-pdf-renderer-lifecycle.cjs": {
@@ -68,11 +68,11 @@
       "text": true
     },
     "scripts/verify-pdf-renderer.cjs": {
-      "sha256": "0350cec456bf5f65ca8006e825c0fafaf4d05a6748f709dd3713a4cad384fee3",
+      "sha256": "589e51ff3a090f4eafd9c981eff1f2bd6de595ce407ac73c7f52db9184bd358d",
       "text": true
     },
     "scripts/verify-presentations.cjs": {
-      "sha256": "1d8d09aef4fe59ab5f21d88af7f8964b7c0fdd2bb89b0d4ae8e17cc78bde1343",
+      "sha256": "f736fc7df1fd5e773fd8bfa3f8932a50faab055f8262ba106eb24a13b19d92e0",
       "text": true
     },
     "src/pdf-renderer/index.html": {
@@ -108,7 +108,7 @@
       "text": true
     },
     "src/renderer/js/app.js": {
-      "sha256": "c7a971949d820728b140f224116fad1e2ec478dd46a12ef78c6bc247ea0b6807",
+      "sha256": "5e4da9cf743a4d4147c6a724e36b0e802b53abf677a650483534d9f05d31a9bb",
       "text": true
     },
     "src/renderer/js/presentation-data.js": {
@@ -121,8 +121,8 @@
     }
   },
   "pythonDiscoveryRevision": "presentation-python-path-r2",
-  "baseRelease": "1.8.1",
-  "documentationRevision": "release-documents-v1.9.0",
+  "baseRelease": "1.9.0",
+  "documentationRevision": "release-documents-v1.9.1",
   "pdfRendererRevision": "bundled-pdf-v1.8.2-r2",
   "pdfRendererDependency": {
     "name": "pdfjs-dist",
@@ -130,9 +130,9 @@
     "stage": "assets/pdfjs",
     "providedInThisZip": true
   },
-  "verificationScope": "Current presentation/PDF source and tools in the clean 1.9.0 project; no historical patch instructions are required.",
+  "verificationScope": "v1.9.1 presentation and PDF source, matching staged resources and build hooks.",
   "maintenanceRevision": "registration-whisper-detection-v1.8.2-r2-gmail",
   "releaseStatus": "unreleased",
-  "revisionNote": "App release metadata is 1.9.0; PDF and maintenance implementation revision identifiers retain their original unreleased development labels.",
+  "revisionNote": "Application metadata targets 1.9.1. Existing PDF and maintenance identifiers track implementation history.",
   "hookInstalledInSource": true
 }

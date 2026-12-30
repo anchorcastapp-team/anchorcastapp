@@ -1,0 +1,10 @@
+{
+  "books": [
+    {"book":1,"chapters":[
+      {"chapter":1,"verses":[
+        {"verse":1,"text":"AnchorCast nested JSON test. First record."},
+        {"verse":2,"text":"AnchorCast nested JSON test. Second record."}
+      ]}
+    ]}
+  ]
+}

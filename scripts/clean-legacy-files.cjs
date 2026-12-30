@@ -9,7 +9,7 @@ const LIST = 'documentation/maintenance/legacy-files.json';
 const protectedRoots = new Set([
   'package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'LICENSE',
   'CONTRIBUTING.md', 'DISCLAIMER.md', 'GITHUB_UPDATE_GUIDE.md',
-  'RELEASE_NOTE_v1.9.0.md', 'V1.9.0_RELEASE_UPDATE_README.md',
+  'RELEASE_NOTE_v1.9.1.md', 'V1.9.1_RELEASE_UPDATE_README.md',
   'MAINTENANCE_PATCH_MANIFEST.json', 'PRESENTATIONS_PATCH_MANIFEST.json',
   'SOURCE_PROVENANCE.json', 'COMPLETE_PROJECT_TEST_RESULTS.json',
   'preload.js', 'server.js', 'whisper_server.py', 'setup_whisper.bat',
@@ -21,8 +21,8 @@ function digest(bytes, text) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 function validateList(list) {
-  if (list?.schemaVersion !== 1 || list.appVersion !== '1.9.0' || !Array.isArray(list.files)) {
-    throw new Error('Invalid legacy cleanup list. Use the list supplied with the clean v1.9.0 source.');
+  if (list?.schemaVersion !== 1 || list.appVersion !== '1.9.1' || !Array.isArray(list.files)) {
+    throw new Error('Invalid legacy cleanup list. Use the list supplied with the clean v1.9.1 source.');
   }
   const seen = new Set();
   for (const entry of list.files) {
@@ -65,8 +65,8 @@ function inspectFile(root, entry) {
 function cleanup(projectRoot, { apply = false, list } = {}) {
   const root = fs.realpathSync(projectRoot);
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  if (pkg.name !== 'anchorcast' || pkg.version !== '1.9.0') {
-    throw new Error('Copy the clean v1.9.0 source into this AnchorCast checkout before running cleanup.');
+  if (pkg.name !== 'anchorcast' || pkg.version !== '1.9.1') {
+    throw new Error('Copy the clean v1.9.1 source into this AnchorCast checkout before running cleanup.');
   }
   list ||= JSON.parse(fs.readFileSync(path.join(root, LIST), 'utf8'));
   validateList(list);

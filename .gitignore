@@ -1,0 +1,55 @@
+# Dependencies and generated output
+node_modules/
+dist/
+out/
+release/
+coverage/
+test-results/
+maintenance-test-results/
+*.log
+*.tmp
+*.import.lock
+__pycache__/
+*.py[cod]
+
+# Private configuration and signing material
+.env
+.env.*
+!.env.example
+registration-service.env
+admin-dashboard.env
+admin-authenticator.html
+*-private-key.pem
+*.p12
+*.pfx
+*.key
+AnchorCast-registration-private/
+AnchorCast-admin-private/
+
+# Per-machine native runtimes, downloaded models, build products and user data
+/python/
+/models/
+/data/*
+!/data/kjv.json
+/ndi-addon/build/
+*.dmg
+*.exe
+*.app/
+*.node
+*.dylib
+*.dll
+
+# The online services live in their separate repositories
+/registration-service/
+/admin-dashboard/
+
+# Backups and operating-system files
+*_old.*
+*.old.*
+*.bak
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# src/registration-service.json intentionally stays trackable:
+# it contains the HTTPS endpoint and PUBLIC verification keys only.

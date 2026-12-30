@@ -30,7 +30,7 @@ window.AIDetection = (() => {
     if (diagnostics.length > 5000) diagnostics.shift();
   }
   function getDiagnostics() {
-    return { revision:'pending-reference-lifecycle-v1.8.2', appVersion:'1.9.0',
+    return { revision:'pending-reference-lifecycle-v1.8.2', appVersion:'1.9.1',
       confidenceThreshold:window.DetectionPolicy?.threshold(getSettings()) ?? .75,
       displayMode:getSettings().displayMode || 'manual',
       passageContext:{active:lastBookChapter,primary:primaryPassage,quotation:quoteContext,pendingOrphan:pendingOrphan?.ev || null}, generatedAt:new Date().toISOString(),

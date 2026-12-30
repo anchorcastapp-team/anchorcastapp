@@ -1,0 +1,29 @@
+* text=auto
+*.js text eol=lf
+*.cjs text eol=lf
+*.cc text eol=lf
+*.gyp text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.mp3 binary
+*.mp4 binary
+*.pdf binary
+*.pptx binary
+*.wasm binary
+/assets/pdfjs/** binary
+*.bcmap binary
+*.ttf binary
+*.pfb binary

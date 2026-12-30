@@ -143,33 +143,8 @@ No manual editing is required.
 
 # After downloading
 
-1. Open **AnchorCast**.
-2. Go to **Settings → Bible Versions**.
-3. Click **Upload Bible Version**.
-4. Select the downloaded or converted Bible JSON file, for example:
+Open **Tools → Bible Manager** or **Settings → Preferences → Bible Versions → General**. Use the matching translation card or enter a short **Custom Abbreviation** before choosing the file. Files named like `WEB_flattened.json` may otherwise receive an abbreviation derived from the first eight alphanumeric characters of the filename.
 
-``` text
-NKJV_flattened.json
-```
+v1.9.1 converts supported flat verse lists and nested books, chapters and verses during desktop import. The Python converter above is optional for those formats. Use numeric book IDs, check the saved verse count and verify a verse in the main window. If you see a warning that the save could not be confirmed, check Installed Translations before trying again.
 
-5. AnchorCast will import and register the Bible translation.
-6. The new Bible version will then be available for scripture search and projection.
-
-> **Important:** AnchorCast only supports Bible files in the required flattened format:
->
-> ``` json
-> [
->   {"b":1,"c":1,"v":1,"t":"Verse text"}
-> ]
-> ```
-
-## Examples of files you can upload
-
-- `KJV_flattened.json`
-- `NKJV_flattened.json`
-- `MSG_flattened.json`
-- `NIV_flattened.json`
-- `NLT_flattened.json`
-- `ESV_flattened.json`
-- `NASB_flattened.json`
-
+See the [flat](../scripts/fixtures/bibles/ACFLAT.json) and [nested](../scripts/fixtures/bibles/ACNEST.json) examples. Use only translations you have permission to import.

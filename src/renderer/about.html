@@ -96,7 +96,7 @@
     <!-- Version -->
     <div class="info-row">
       <span class="info-lbl">Version</span>
-      <span class="info-val" id="version">v1.VERSION</span>
+      <span class="info-val" id="version">v1.9.1</span>
     </div>
 
     <!-- Description -->
@@ -208,7 +208,8 @@
   }
 
   async function init() {
-    // Version
+    // Use the package metadata immediately and refresh it from the desktop API.
+    if (window.electronAPI?.appVersion) document.getElementById('version').textContent = 'v' + window.electronAPI.appVersion;
     try {
       const info = await window.electronAPI.getAppInfo();
       if (info?.version) document.getElementById('version').textContent = 'v' + info.version;
@@ -246,23 +247,5 @@
   init();
 
 function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-</script>
-<script>
-(function(){
-  var v = window.electronAPI && window.electronAPI.appVersion;
-  if (!v) return;
-  // Update all elements that contain the version placeholder
-  document.querySelectorAll('[id*="version"],[id*="Version"]').forEach(function(el) {
-    if (el.textContent.includes('v1.VERSION')) {
-      el.textContent = el.textContent.replace(/v1\.VERSION/g, 'v' + v);
-    }
-  });
-  // Also update any text nodes
-  document.querySelectorAll('*').forEach(function(el) {
-    if (el.children.length === 0 && el.textContent.includes('v1.VERSION')) {
-      el.textContent = el.textContent.replace(/v1\.VERSION/g, 'v' + v);
-    }
-  });
-})();
 </script>
 </body></html>
